@@ -90,6 +90,7 @@
     import { createToiletQueue } from './toiletQueue.js';
     import { createLabCameraControls, createBubbleProjector } from './labCamera.js';
     import { createLabNavigation } from './labNavigation.js';
+    import { xrayScreen, xrayApproach, prepareInPlaceClip } from './xrayStation.js';
 
     // ---- Setup ----
     const $ = (id) => document.getElementById(id);
@@ -149,7 +150,7 @@
 
     // ---- Lab Environment ----
     const WELDING_POS = new THREE.Vector3(-6.5, 0, -2);
-    const XRAY_POS = new THREE.Vector3(5, 0, -2);
+    const XRAY_POS = new THREE.Vector3(xrayApproach.x, 0, xrayApproach.z);
     const VACUUM_POS = new THREE.Vector3(0, 0, -3.5);
     const SNACK_POS = new THREE.Vector3(0, 0, 4);
 
@@ -296,7 +297,10 @@
 
       const action = ACTIONS[taskKey];
       
-      if (taskKey === 'DANCE') {
+      if (taskKey === 'XRAY') {
+          char.userData.targetPos = action.pos.clone();
+      }
+      else if (taskKey === 'DANCE') {
           const basePos = action.pos.clone();
           // ★変更: 4人が重ならないように調整
           if (char.userData.name === 'zawa') basePos.x += 1.2; 
@@ -334,13 +338,8 @@
       try {
         const gltf = await gltfLoader.loadAsync(conf.url);
 
-        if (gltf.animations) {
-            gltf.animations.forEach(clip => {
-                clip.tracks = clip.tracks.filter(track => !track.name.endsWith('.position'));
-            });
-        }
-
         const model = gltf.scene;
+        gltf.animations.forEach(clip => prepareInPlaceClip(clip, model));
         model.traverse(o => {
             if (o.isMesh) {
                 o.castShadow = true;
@@ -499,7 +498,10 @@
                     if (ud.config.type === 'human') {
                         if (ud.actionType === 'DRAWING') setAction(char, 'typing');
                         else if (ud.actionType === 'WELD') setAction(char, 'weld'); 
-                        else if (ud.actionType === 'XRAY') setAction(char, 'xsen'); 
+                        else if (ud.actionType === 'XRAY') {
+                            char.rotation.y = Math.atan2(xrayScreen.x - char.position.x, xrayScreen.z - char.position.z);
+                            setAction(char, 'xsen');
+                        }
                         // ★追加: 筋トレアクション
                         else if (ud.actionType === 'WORKOUT') {
                             setAction(char, 'kintore');
@@ -531,6 +533,8 @@
           ud.timer += dt;
           
           let duration = 5.0; 
+          // Let the inspection clip stand back up before switching to walking.
+          if (ud.actionType === 'XRAY') duration = 6.6;
 
           if (['SNACK', 'VACUUM'].includes(ud.actionType)) {
               duration = 1.5;

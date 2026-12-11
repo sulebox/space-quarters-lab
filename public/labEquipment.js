@@ -1,3 +1,5 @@
+import { xrayScreen } from './xrayStation.js';
+
 // Equipment keeps its established work-point zoning; no character data is used
 // or altered here. Broad silhouettes come first, small details share batches.
 export function createEquipment(k) {
@@ -119,7 +121,7 @@ function createXray(k){
   box('edge',[7.15,1.94,-4.817],[2.64,2.5,.05]);
   box('panel',[7.15,1.96,-4.766],[2.38,2.25,.035]);
   box('rubber',[7.12,2.2,-4.739],[1.78,1.41,.025]);
-  screen(1,[7.12,2.2,-4.72],[1.65,1.27]);
+  screen(1,[xrayScreen.x,xrayScreen.y,xrayScreen.z],[1.65,1.27]);
   rod('steel',[8.17,1.17,-4.57],[8.17,2.18,-4.57],.045);
   for(const x of [6.08,8.22])for(const y of [.9,3.05])bolt([x,y,-4.7]);
   box('dark',[7.15,3.32,-4.867],[2.23,.34,.08]);
