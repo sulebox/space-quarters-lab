@@ -1,0 +1,234 @@
+{
+  "sourceCommit": "a6426d3fb61a6ca444845671c12c0db229dfe944",
+  "compression": {
+    "method": "edgebreaker",
+    "encodeSpeed": 5,
+    "decodeSpeed": 5,
+    "quantizePosition": 18,
+    "quantizeNormal": 14,
+    "quantizeTexcoord": 16,
+    "quantizeGeneric": 16,
+    "quantizeColor": 16
+  },
+  "models": {
+    "zawa": {
+      "sourcePath": "public/zawa.glb",
+      "sourceSha256": "18ba01fd61cfe8d78375b5370e87d1cdbb20a5893812ad6cc1577d058f5b6c0b",
+      "sha256": "79ce3f4ed0f5771763c20fcb7c71831fd80637b00ea05cd35ef7e06db9c284a8",
+      "originalBytes": 3392424,
+      "bytes": 1899024,
+      "compression": {
+        "method": "edgebreaker",
+        "encodeSpeed": 5,
+        "decodeSpeed": 7,
+        "quantizePosition": 18,
+        "quantizeNormal": 14,
+        "quantizeTexcoord": 16,
+        "quantizeGeneric": 16,
+        "quantizeColor": 16
+      },
+      "originalVertices": 32203,
+      "vertices": 32204,
+      "triangles": 52623,
+      "animations": [
+        {
+          "name": "Armature|mixamo.com|Layer0",
+          "channels": 195
+        },
+        {
+          "name": "dance",
+          "channels": 195
+        },
+        {
+          "name": "idle",
+          "channels": 195
+        },
+        {
+          "name": "typing",
+          "channels": 195
+        },
+        {
+          "name": "walk",
+          "channels": 195
+        },
+        {
+          "name": "weld",
+          "channels": 195
+        }
+      ],
+      "jointCounts": [
+        65
+      ],
+      "imageHashes": [
+        "6617d8be4a14770d97ad9e157494c98b417494704b3ed4bb91e8111d0c3608e2"
+      ]
+    },
+    "guchi": {
+      "sourcePath": "public/guchi.glb",
+      "sourceSha256": "2e44a4e8b2bdadac7015e48628790c0b4c3f35a337ec7ef11acb520676c704c8",
+      "sha256": "89e707dcfa7e3fba6dcbe6afcc339bc61e050c5cc89cf1056610f0a838899b62",
+      "originalBytes": 3520588,
+      "bytes": 1906560,
+      "compression": {
+        "method": "edgebreaker",
+        "encodeSpeed": 5,
+        "decodeSpeed": 7,
+        "quantizePosition": 18,
+        "quantizeNormal": 14,
+        "quantizeTexcoord": 16,
+        "quantizeGeneric": 16,
+        "quantizeColor": 16
+      },
+      "originalVertices": 34409,
+      "vertices": 34409,
+      "triangles": 55649,
+      "animations": [
+        {
+          "name": "Armature|mixamo.com|Layer0",
+          "channels": 195
+        },
+        {
+          "name": "dance",
+          "channels": 195
+        },
+        {
+          "name": "idle",
+          "channels": 195
+        },
+        {
+          "name": "typing",
+          "channels": 195
+        },
+        {
+          "name": "walk",
+          "channels": 195
+        },
+        {
+          "name": "xsen",
+          "channels": 195
+        }
+      ],
+      "jointCounts": [
+        65
+      ],
+      "imageHashes": [
+        "1316f3cd9eb247eb5a9d3d6eea8a9ee4bf73fabaae57d8a078f0648074837f09"
+      ]
+    },
+    "sq": {
+      "sourcePath": "public/sq.glb",
+      "sourceSha256": "22f1c808df00211e50dc7a18925ba2274302315f1552ba9a273b7fc34cdc10d1",
+      "sha256": "5946841d2df01e6f5297d6ae2c2fc0207adc9fe95c70ab9ba7b4b60e149ff618",
+      "originalBytes": 6396516,
+      "bytes": 1501568,
+      "compression": {
+        "method": "edgebreaker",
+        "encodeSpeed": 5,
+        "decodeSpeed": 5,
+        "quantizePosition": 18,
+        "quantizeNormal": 14,
+        "quantizeTexcoord": 16,
+        "quantizeGeneric": 16,
+        "quantizeColor": 16
+      },
+      "originalVertices": 150042,
+      "vertices": 150043,
+      "triangles": 50031,
+      "animations": [],
+      "jointCounts": [],
+      "imageHashes": [
+        "f1063192614505d8b97a9268865e32a33698d35b84686eabc9b5009658cc7db3",
+        "8d9269c38e1cf6dccf7f3935af7860c65ff5b1d112145ac21937ffb9100e9af6",
+        "5d8559b71892d533d005d0a58f0b9eafa155b555a5787bfdbba69314f36e1e6a"
+      ]
+    },
+    "onishi": {
+      "sourcePath": "public/Onishi.glb",
+      "sourceSha256": "537c941174256c4d04b6831e66ee72986d51b16097004fe8d77056bc99e0a65e",
+      "sha256": "26d87c08693cec230253e9254a10ad86d30133ba08ea06ae3141799a373485e4",
+      "originalBytes": 14564944,
+      "bytes": 2063404,
+      "compression": {
+        "method": "edgebreaker",
+        "encodeSpeed": 5,
+        "decodeSpeed": 5,
+        "quantizePosition": 18,
+        "quantizeNormal": 14,
+        "quantizeTexcoord": 16,
+        "quantizeGeneric": 16,
+        "quantizeColor": 16
+      },
+      "originalVertices": 239831,
+      "vertices": 239833,
+      "triangles": 89649,
+      "animations": [
+        {
+          "name": "dance",
+          "channels": 195
+        },
+        {
+          "name": "Idle",
+          "channels": 195
+        },
+        {
+          "name": "swim",
+          "channels": 195
+        },
+        {
+          "name": "walk",
+          "channels": 195
+        }
+      ],
+      "jointCounts": [
+        65
+      ],
+      "imageHashes": [
+        "a1ed0c7e03d9a57c97f2cac50adc19f7e88d7b5efe034712ffdbccd4398ceda1"
+      ]
+    },
+    "kyon": {
+      "sourcePath": "public/Kyon.glb",
+      "sourceSha256": "150d688f5581f007b1d713569357c443111436ef12b77ff2fd9a5551c14ff664",
+      "sha256": "73b0e99ffaecb9c99e104f4324091de8b6268fcb5a52ac60ba1ff90e5b5e7b9d",
+      "originalBytes": 2870776,
+      "bytes": 1385388,
+      "compression": {
+        "method": "edgebreaker",
+        "encodeSpeed": 5,
+        "decodeSpeed": 5,
+        "quantizePosition": 18,
+        "quantizeNormal": 14,
+        "quantizeTexcoord": 16,
+        "quantizeGeneric": 16,
+        "quantizeColor": 16
+      },
+      "originalVertices": 32005,
+      "vertices": 32005,
+      "triangles": 50848,
+      "animations": [
+        {
+          "name": "dance",
+          "channels": 195
+        },
+        {
+          "name": "idle",
+          "channels": 195
+        },
+        {
+          "name": "kintore",
+          "channels": 195
+        },
+        {
+          "name": "walk",
+          "channels": 195
+        }
+      ],
+      "jointCounts": [
+        65
+      ],
+      "imageHashes": [
+        "99d7d3de9dcca40ef26f390a774f3253c0796ff2c53e8c4c14b25de291daa226"
+      ]
+    }
+  }
+}

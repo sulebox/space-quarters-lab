@@ -6,7 +6,7 @@
   <title>Space Quarters Lab</title>
   <style>
     /* --- ラボ風スタイル --- */
-    html, body { height: 100%; margin: 0; background: #dfe6e9; touch-action: manipulation; -webkit-tap-highlight-color: transparent; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Meiryo, sans-serif; overflow: hidden; }
+    html, body { height: 100%; margin: 0; background: #151a20; touch-action: manipulation; -webkit-tap-highlight-color: transparent; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Meiryo, sans-serif; overflow: hidden; }
     #app { position: fixed; inset: 0; z-index: 1; }
 
     /* Canvas-only camera controls keep the chat's native touch interactions. */
@@ -18,7 +18,7 @@
     @media (pointer: coarse) { .desktop-camera-hint { display: none; } .touch-camera-hint { display: inline; } }
     
     /* 吹き出し */
-    .bubble { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -100%); padding: 8px 12px; background: rgba(255,255,255,0.98); border-radius: 8px; border: 1px solid #999; box-shadow: 0 4px 12px rgba(0,0,0,.15); font-size: 12px; pointer-events: none; transition: opacity .2s; z-index: 5; white-space: nowrap; font-weight: bold; color: #333; }
+    .bubble { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -100%); padding: 8px 12px; background: rgba(255,255,255,0.98); border-radius: 12px; border: 1px solid #c9d6d2; box-shadow: 0 4px 12px rgba(0,0,0,.25), 0 0 10px rgba(99,230,182,.22); font-size: 12px; pointer-events: none; transition: opacity .2s; z-index: 5; white-space: nowrap; font-weight: bold; color: #333; }
     .bubble::after { content: ''; position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%); border-width: 6px 5px 0; border-style: solid; border-color: rgba(255,255,255,0.98) transparent transparent transparent; }
 
     /* チャットUI */
@@ -27,26 +27,27 @@
     
     #chat-log { 
       flex: 1; overflow-y: auto; padding: 10px 20px; pointer-events: auto; 
-      background: linear-gradient(to top, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0) 100%); 
+      background: linear-gradient(to top, rgba(10,14,38,0.9) 0%, rgba(10,14,38,0) 100%);
       mask-image: linear-gradient(to bottom, transparent, black 20%); 
       -webkit-mask-image: linear-gradient(to bottom, transparent, black 20%); 
       padding-bottom: 80px; 
     }
     
     .msg { margin-bottom: 8px; font-size: 14px; line-height: 1.4; max-width: 80%; padding: 8px 12px; border-radius: 8px; animation: fadeIn 0.3s ease; }
-    .msg.user { margin-left: auto; background: #2980b9; color: white; border-bottom-right-radius: 2px; }
-    .msg.bot { margin-right: auto; background: #ffffff; color: #333; border: 1px solid #bdc3c7; border-bottom-left-radius: 2px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
-    .msg.name { font-size: 10px; color: #7f8c8d; margin-bottom: 2px; display: block; }
+    .msg.user { margin-left: auto; background: linear-gradient(135deg, #1e6f93, #1b927f); color: #f2fffa; border: 1px solid rgba(99,230,182,.35); border-bottom-right-radius: 2px; }
+    .msg.bot { margin-right: auto; background: rgba(18,24,56,.9); color: #e3f4ee; border: 1px solid rgba(99,230,182,.38); border-bottom-left-radius: 2px; box-shadow: 0 4px 14px rgba(0,0,0,.3), 0 0 12px rgba(99,230,182,.08); }
+    .msg.name { font-size: 10px; color: #7fd9b9; margin-bottom: 2px; display: block; }
 
     @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
     
     /* 入力エリア */
-    #input-area { pointer-events: auto; background: #ffffff; padding: 10px 15px; display: flex; gap: 10px; align-items: center; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); position: absolute; bottom: 0; left: 0; width: 100%; box-sizing: border-box; padding-bottom: env(safe-area-inset-bottom, 10px); }
-    #chat-input { flex: 1; padding: 12px; border: 1px solid #bdc3c7; background: #f0f3f4; color: #333; border-radius: 24px; font-size: 16px; outline: none; transition: border-color 0.2s; }
-    #chat-input:focus { border-color: #e74c3c; background: #fff; } 
-    #send-btn { background: #e74c3c; color: white; border: none; padding: 0 20px; height: 44px; border-radius: 22px; font-weight: bold; cursor: pointer; transition: transform 0.1s; }
+    #input-area { pointer-events: auto; background: rgba(12,17,44,.94); border-top: 1px solid rgba(99,230,182,.32); padding: 10px 15px; display: flex; gap: 10px; align-items: center; box-shadow: 0 -6px 22px rgba(0,0,0,.35); position: absolute; bottom: 0; left: 0; width: 100%; box-sizing: border-box; padding-bottom: env(safe-area-inset-bottom, 10px); }
+    #chat-input { flex: 1; padding: 12px; border: 1px solid rgba(160,180,220,.35); background: rgba(255,255,255,.07); color: #e8f5f0; border-radius: 24px; font-size: 16px; outline: none; transition: border-color 0.2s, background 0.2s; }
+    #chat-input::placeholder { color: rgba(200,222,215,.55); }
+    #chat-input:focus { border-color: #63e6b6; background: rgba(255,255,255,.11); }
+    #send-btn { background: #63e6b6; color: #07231b; border: none; padding: 0 20px; height: 44px; border-radius: 22px; font-weight: bold; cursor: pointer; transition: transform 0.1s; box-shadow: 0 0 14px rgba(99,230,182,.35); }
     #send-btn:active { transform: scale(0.95); }
-    #send-btn:disabled { background: #ccc; }
+    #send-btn:disabled { background: rgba(99,230,182,.3); color: rgba(7,35,27,.6); box-shadow: none; }
   </style>
 </head>
 <body>
@@ -87,10 +88,13 @@
     import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
     import { createLabEnvironment } from './environment.js';
+    import { cadChair, typingPose } from './cadStation.js';
+    import { xrayScreen, xrayApproach, prepareInPlaceClip } from './xrayStation.js';
     import { createToiletQueue } from './toiletQueue.js';
     import { createLabCameraControls, createBubbleProjector } from './labCamera.js';
+    import { loadCharacterQueue } from './characterLoading.js';
     import { createLabNavigation } from './labNavigation.js';
-    import { xrayScreen, xrayApproach, prepareInPlaceClip } from './xrayStation.js';
+    import { weldingStation, ROBOT_OBSTACLES } from './labLayout.js';
 
     // ---- Setup ----
     const $ = (id) => document.getElementById(id);
@@ -101,7 +105,7 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap; 
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
     $('app').appendChild(renderer.domElement);
@@ -149,7 +153,7 @@
     scene.add(dirLight);
 
     // ---- Lab Environment ----
-    const WELDING_POS = new THREE.Vector3(-6.5, 0, -2);
+    const WELDING_POS = new THREE.Vector3(weldingStation.approach.x, 0, weldingStation.approach.z);
     const XRAY_POS = new THREE.Vector3(xrayApproach.x, 0, xrayApproach.z);
     const VACUUM_POS = new THREE.Vector3(0, 0, -3.5);
     const SNACK_POS = new THREE.Vector3(0, 0, 4);
@@ -158,8 +162,8 @@
     const DANCE_POS = new THREE.Vector3(-3.5, 0, 4.0);
 
     const WORKOUT_POS = new THREE.Vector3(-5.5, 0, 7.0);
-    const TOILET_POS = new THREE.Vector3(10, 0, 7);
-    const PC_POS = new THREE.Vector3(-10, 0, 6);
+    const TOILET_POS = new THREE.Vector3(9.25, 0, 8.1);
+    let cadUser = null;
 
     createLabEnvironment(scene);
 
@@ -167,12 +171,13 @@
     const gltfLoader = new GLTFLoader();
     const draco = new DRACOLoader();
     draco.setDecoderPath('https://www.gstatic.com/draco/v1/decoders/');
+    draco.setWorkerLimit(2);
     gltfLoader.setDRACOLoader(draco);
 
-    const chars = {}; 
     const humanNavigation = createLabNavigation({ radius: .45 });
-    const robotNavigation = createLabNavigation({ radius: .65 });
+    const robotNavigation = createLabNavigation({ radius: .65, obstacles: ROBOT_OBSTACLES });
     const navigationFor = char => char.userData.config.type === 'robot' ? robotNavigation : humanNavigation;
+    const chars = {};
     
     // アクション定義
     const ACTIONS = {
@@ -181,7 +186,7 @@
       VACUUM:{ pos: VACUUM_POS, msg: '真空チャンバーみよっと' },
       SNACK: { pos: SNACK_POS, msg: 'お菓子たべよっと' },
       TOILET:{ pos: TOILET_POS, msg: 'トイレ行こっと' },
-      DRAWING:{ pos: PC_POS, msg: '図面かこっと' },
+      DRAWING:{ msg: '図面かこっと' },
       DANCE: { pos: DANCE_POS, msg: 'ダンスしよっと' },
       IDLE:  { msg: 'ちょっと考えごと' }, 
       STOP:  { msg: 'ちょっとつかれた' },
@@ -196,7 +201,7 @@
     // キャラ設定
     const CHAR_CONFIG = {
       zawa: { 
-        url: 'zawa.glb', 
+        url: 'characters/zawa.glb',
         type: 'human',
         role: 'welding',
         tasks: ['WELD', 'SNACK', 'TOILET', 'IDLE', 'DRAWING', 'DANCE'],
@@ -204,7 +209,7 @@
         color: 0x3498db 
       },
       guchi: { 
-        url: 'guchi.glb', 
+        url: 'characters/guchi.glb',
         type: 'human',
         role: 'xray',
         tasks: ['XRAY', 'SNACK', 'TOILET', 'IDLE', 'DRAWING', 'DANCE'],
@@ -212,7 +217,7 @@
         color: 0x2ecc71 
       },
       sq: { 
-        url: 'sq.glb', 
+        url: 'characters/sq.glb',
         type: 'robot',
         role: 'vacuum',
         tasks: ['VACUUM', 'CHECK', 'CHECK'], 
@@ -220,7 +225,7 @@
         color: 0xe74c3c 
       },
       onishi: {
-        url: 'Onishi.glb',
+        url: 'characters/onishi.glb',
         type: 'human',
         role: 'president',
         tasks: ['IDLE', 'TOILET', 'SNACK', 'PRESIDENT', 'PATROL', 'SWIM', 'DANCE'],
@@ -229,7 +234,7 @@
       },
       // ★追加: Kyon設定
       kyon: {
-        url: 'Kyon.glb',
+        url: 'characters/kyon.glb',
         type: 'human',
         role: 'workout',
         // 共通アクション + 筋トレ
@@ -267,24 +272,35 @@
       bubbleProjector.update(char.userData.bubble, char.position, offset);
     }
 
-    function getRandomLabPos(navigation = humanNavigation) {
-        // Never spawn or choose a wandering destination inside the furniture.
-        for (let attempt = 0; attempt < 100; attempt++) {
-            const point = new THREE.Vector3((Math.random() - 0.5) * 18, 0, (Math.random() - 0.5) * 12);
+    function getRandomLabPos(navigation) {
+        for (let attempt = 0; attempt < 24; attempt++) {
+            const point = new THREE.Vector3((Math.random() - .5) * 18, 0, (Math.random() - .5) * 12);
             if (navigation.isWalkable(point)) return point;
         }
-        return new THREE.Vector3(0, 0, 4);
+        return new THREE.Vector3(0, 0, 5);
+    }
+
+    function leaveCadChair(char) {
+      if (cadUser !== char) return;
+      // Stand up in the aisle before walking away or answering a question.
+      if (char.userData.state === 'action') {
+        char.position.copy(char.userData.targetPos);
+        setAction(char, 'idle');
+      }
+      cadUser = null;
     }
 
     function pickNextAction(char) {
+      leaveCadChair(char);
       toilet.cancel(char);
       char.position.y = 0;
       const conf = CHAR_CONFIG[char.userData.name];
       
-      let candidates = conf.tasks;
+      const available = cadUser ? conf.tasks.filter(task => task !== 'DRAWING') : conf.tasks;
+      let candidates = available;
       if (char.userData.lastAction) {
           candidates = candidates.filter(task => task !== char.userData.lastAction);
-          if (candidates.length === 0) candidates = conf.tasks;
+          if (candidates.length === 0) candidates = available;
       }
 
       const taskKey = candidates[Math.floor(Math.random() * candidates.length)];
@@ -297,7 +313,12 @@
 
       const action = ACTIONS[taskKey];
       
-      if (taskKey === 'XRAY') {
+      if (taskKey === 'DRAWING') {
+          cadUser = char;
+          const side = char.position.z < cadChair.z ? -1 : 1;
+          char.userData.targetPos = new THREE.Vector3(cadChair.x + .2, 0, cadChair.z + side * .96);
+      }
+      else if (taskKey === 'WELD' || taskKey === 'XRAY') {
           char.userData.targetPos = action.pos.clone();
       }
       else if (taskKey === 'DANCE') {
@@ -314,7 +335,8 @@
           char.userData.targetPos = getRandomLabPos(navigationFor(char));
       } 
       else {
-          char.userData.targetPos = action.pos.clone().add(new THREE.Vector3((Math.random()-0.5), 0, (Math.random()-0.5)));
+          const target = action.pos.clone().add(new THREE.Vector3((Math.random()-0.5), 0, (Math.random()-0.5)));
+          char.userData.targetPos = navigationFor(char).isWalkable(target) ? target : action.pos.clone();
       }
       
       char.userData.state = 'move';
@@ -389,17 +411,15 @@
 
       } catch (e) {
         console.error(`Failed to load ${conf.url}:`, e);
+        throw e; // The bounded queue records failure and continues other models.
       }
     }
 
-    await loadCharacter('zawa');
-    await loadCharacter('guchi');
-    await loadCharacter('sq');
-    await loadCharacter('onishi');
-    await loadCharacter('kyon'); // Kyon追加
-
     const clock = new THREE.Clock();
     
+    const separation = new THREE.Vector3();
+    const push = new THREE.Vector3();
+
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.1);
@@ -414,10 +434,8 @@
       for (let i = 0; i < charArray.length; i++) {
           const char = charArray[i];
           const ud = char.userData;
-          const navigation = navigationFor(char);
-          navigation.constrain(char.position);
           if (ud.state.startsWith('move')) {
-              let separation = new THREE.Vector3();
+              separation.set(0, 0, 0);
               let count = 0;
               for (let j = 0; j < charArray.length; j++) {
                   if (i === j) continue;
@@ -426,17 +444,17 @@
                   const minDist = 0.8; 
                   if (dist < minDist) {
                       // Coincident positions must not produce NaN or an unbounded push.
-                      const push = dist > 0.0001
-                          ? char.position.clone().sub(other.position).normalize()
-                          : new THREE.Vector3(i < j ? -1 : 1, 0, 0);
+                      if (dist > .0001) push.subVectors(char.position, other.position).normalize();
+                      else push.set(i < j ? -1 : 1, 0, 0);
                       push.divideScalar(Math.max(dist, 0.2));
                       separation.add(push);
                       count++;
                   }
               }
               if (count > 0) {
-                  separation.divideScalar(count).multiplyScalar(dt * 2.0);
-                  navigation.displace(char.position, separation.x, separation.z);
+                  separation.y = 0;
+                  separation.divideScalar(count).clampLength(0, 1).multiplyScalar(dt);
+                  navigationFor(char).displace(char.position, separation.x, separation.z);
               }
           }
           
@@ -496,8 +514,16 @@
                     ud.state = 'action';
                     ud.timer = 0;
                     if (ud.config.type === 'human') {
-                        if (ud.actionType === 'DRAWING') setAction(char, 'typing');
-                        else if (ud.actionType === 'WELD') setAction(char, 'weld'); 
+                        if (ud.actionType === 'DRAWING') {
+                            char.rotation.y = typingPose[ud.name].yaw;
+                            setAction(char, 'typing');
+                        }
+                        else if (ud.actionType === 'WELD') {
+                            const part = weldingStation.workpiece;
+                            // Zawa's working pose faces local +X.
+                            char.rotation.y = Math.atan2(part.x-char.position.x, part.z-char.position.z) - Math.PI/2;
+                            setAction(char, 'weld');
+                        }
                         else if (ud.actionType === 'XRAY') {
                             char.rotation.y = Math.atan2(xrayScreen.x - char.position.x, xrayScreen.z - char.position.z);
                             setAction(char, 'xsen');
@@ -531,6 +557,12 @@
         } 
         else if (ud.state === 'action') {
           ud.timer += dt;
+          if (ud.actionType === 'DRAWING') {
+            // Settle onto the cushion during the walk-to-typing crossfade.
+            const t = Math.min(ud.timer / .2, 1);
+            char.position.set(THREE.MathUtils.lerp(ud.targetPos.x, cadChair.x, t), t * (cadChair.top - typingPose[ud.name].contactHeight),
+              THREE.MathUtils.lerp(ud.targetPos.z, cadChair.z, t));
+          }
           
           let duration = 5.0; 
           // Let the inspection clip stand back up before switching to walking.
@@ -564,6 +596,10 @@
     }
 
     animate();
+
+    // Draw the lab immediately. Decode at most two characters at a time, with
+    // the greeting robot first; chat and orbit controls are already usable.
+    void loadCharacterQueue(['sq', 'zawa', 'guchi', 'onishi', 'kyon'], loadCharacter);
 
     // ---- Chat Logic ----
     const form = $('input-area');
@@ -600,6 +636,7 @@
       
       const responder = chars[responderKey];
       if (responder) {
+          leaveCadChair(responder);
           toilet.cancel(responder);
           responder.userData.state = 'speaking';
           responder.userData.timer = 0;

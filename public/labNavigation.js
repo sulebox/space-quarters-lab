@@ -1,4 +1,4 @@
-import { LAB_BOUNDS, SNACK_OBSTACLES } from './labLayout.js';
+import { LAB_BOUNDS, LAB_OBSTACLES } from './labLayout.js';
 
 const EPS = .0001;
 const CORNER_CLEARANCE = .08;
@@ -24,13 +24,14 @@ function entryTime(a, b, box) {
   return enter;
 }
 
-export function createLabNavigation({ radius = .45, obstacles = SNACK_OBSTACLES, bounds = LAB_BOUNDS } = {}) {
+export function createLabNavigation({ radius = .45, obstacles = LAB_OBSTACLES, bounds = LAB_BOUNDS } = {}) {
   // Minkowski expansion: route the character's centre around furniture plus
   // its body radius. The robot uses a wider footprint than the humans.
-  const boxes = obstacles.map(r => ({
-    xMin: r.xMin - radius, xMax: r.xMax + radius,
-    zMin: r.zMin - radius, zMax: r.zMax + radius,
-  }));
+  const boxes = obstacles.map(r => {
+    const margin = radius + (r.marginOffset ?? 0);
+    return { xMin: r.xMin - margin, xMax: r.xMax + margin,
+      zMin: r.zMin - margin, zMax: r.zMax + margin };
+  });
   const limits = {
     xMin: bounds.xMin + radius, xMax: bounds.xMax - radius,
     zMin: bounds.zMin + radius, zMax: bounds.zMax - radius,

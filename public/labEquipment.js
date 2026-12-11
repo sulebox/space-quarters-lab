@@ -1,3 +1,4 @@
+import { cadChair } from './cadStation.js';
 import { xrayScreen } from './xrayStation.js';
 
 // Equipment keeps its established work-point zoning; no character data is used
@@ -157,17 +158,17 @@ function createCad(k){
   box('dark',[-11.26,1.9,5.21],[.14,1.26,2.12]);
   screen(0,[-11.178,1.9,5.21],[1.96,1.1],[0,Math.PI/2,0]);
   box('edge',[-11.32,1.39,5.21],[.15,.46,.17]);box('dark',[-11.1,1.27,5.21],[.49,.055,.69]);
-  box('dark',[-10.65,1.28,5.18],[.38,.06,1.15]);
+  box('dark',[-10.65,1.28,cadChair.z],[.38,.06,1.15]);
   for(let z=4.7;z<5.7;z+=.12)for(let x=-10.8;x<-10.52;x+=.09)box('edge',[x,1.32,z],[.058,.018,.085]);
   k.ball('dark',[-10.65,1.31,6.09],[.2,.08,.28]);cup(-10.78,1.245,4.15);
   box('paper',[-10.8,1.249,6.57],[.74,.014,.38],[0,.16,0]);
   rod('ochre',[-10.78,1.28,6.34],[-10.42,1.28,6.36],.016);
-  // Chair sits beside the interaction point, not over it.
-  box('rubber',[-9.63,.67,4.36],[.68,.14,.66]);
-  box('dark',[-9.21,1.08,4.36],[.1,.68,.64],[0,0,-.13]);
-  cyl('steel',[-9.63,.35,4.36],.06,.62);
+  const { x: seatX, z: seatZ, top } = cadChair;
+  box('rubber',[seatX,top-.07,seatZ],[.68,.14,.66]);
+  box('dark',[seatX+.42,1.08,seatZ],[.1,.68,.64],[0,0,-.13]);
+  cyl('steel',[seatX,.35,seatZ],.06,.62);
   for(let i=0;i<5;i++){
-    const a=i*Math.PI*2/5,x=-9.63+Math.cos(a)*.39,z=4.36+Math.sin(a)*.39;
-    rod('dark',[-9.63,.15,4.36],[x,.12,z],.026);cyl('rubber',[x,.08,z],.075,.07,[Math.PI/2,0,0]);
+    const a=i*Math.PI*2/5,x=seatX+Math.cos(a)*.39,z=seatZ+Math.sin(a)*.39;
+    rod('dark',[seatX,.15,seatZ],[x,.12,z],.026);cyl('rubber',[x,.08,z],.075,.07,[Math.PI/2,0,0]);
   }
 }
