@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createReaperVisit, serviceHatch } from './reaperVisit.js';
+import { createReaperVisit } from './reaperVisit.js';
 
 // Load the optional guest independently, after the regular crew.
-export async function loadReaper(scene, hatch, options) {
+export async function loadReaper(scene, door, options) {
   const { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js');
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const { scene:model } = await loader.loadAsync('death13.glb');
@@ -29,13 +29,14 @@ export async function loadReaper(scene, hatch, options) {
   material.forceSinglePass=true;
   mesh.renderOrder=4;
 
-  const visit=createReaperVisit(options);
+  const visit=createReaperVisit({ ...options,
+    claimDoor:()=>door.claim('reaper'), releaseDoor:()=>door.release('reaper') });
   const size=2.63/(bounds.max.y-bounds.min.y);
   const toEye=new THREE.Vector3(), backOffset=new THREE.Vector3();
   let clock=0, facing=0, host=null, neck;
   return (dt,chars,camera)=>{
     const s=visit.update(dt,chars);
-    hatch.position.z=serviceHatch.z-serviceHatch.travel*s.open;
+    door.set('reaper',s.open);
     ghost.visible=s.fade>0;
     if (!ghost.visible) return;
     clock+=dt;

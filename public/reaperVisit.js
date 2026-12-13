@@ -25,7 +25,8 @@ function walker(c) {
 
 // Only the speed multiplier and the temporary thought belong to a host.
 // Never take over its route, task clock, or conversation state.
-export function createReaperVisit({ random=Math.random, preview=false, onThought=()=>{}, stageWalker }={}) {
+export function createReaperVisit({ random=Math.random, preview=false, onThought=()=>{}, stageWalker,
+  claimDoor=()=>true, releaseDoor=()=>{} }={}) {
   const s = { phase:'away', open:0, fade:0, ...aisle, host:null, cling:0 };
   const visited = new Set();
   let elapsed=0, indoors=0, target=null, limit=0, wait=preview ? .6 : 15+random()*12;
@@ -53,6 +54,8 @@ export function createReaperVisit({ random=Math.random, preview=false, onThought
     elapsed+=dt;
     if (s.phase==='away') {
       if (elapsed<wait || !chars.some(c=>c.userData.config.type==='human')) return s;
+      // Another visitor is using the hatch: try again shortly.
+      if (!claimDoor()) { wait=elapsed+3; return s; }
       visited.clear();
       limit=preview ? 2 : 2+Math.floor(random()*2);
       indoors=0;
@@ -67,6 +70,7 @@ export function createReaperVisit({ random=Math.random, preview=false, onThought
           phase('roam');
         } else {
           preview=false;
+          releaseDoor();
           wait=55+random()*40;
           phase('away');
         }
