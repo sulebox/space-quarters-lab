@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { attention, gait, soleOffset, sitSeconds } from './labMotion.js';
 import { clamp, smooth, durations } from './labCycles.js';
+import { restroom, toiletPose } from './toiletQueue.js';
 import { cadChair } from './cadStation.js';
 
 const vertical=new THREE.Vector3(0,1,0);
@@ -54,7 +55,7 @@ export function createPose(char,model) {
 
   // Solve in the authored bend plane, preserving the wrist/ankle orientation
   // and both bone lengths. The same solver works for seated feet and hands.
-  function reach(arm,elbow,hand) {
+  function reach(arm,elbow,hand,pole) {
     arm.getWorldPosition(root); elbow.getWorldPosition(oldElbow);
     hand.getWorldQuaternion(wrist);
     const a=root.distanceTo(oldElbow), b=oldElbow.distanceTo(end);
@@ -63,7 +64,8 @@ export function createPose(char,model) {
     const d=clamp(line.length(),Math.abs(a-b)+1e-5,a+b-1e-5);
     line.normalize();
     goal.copy(root).addScaledVector(line,d);
-    bend.subVectors(oldElbow,root);
+    if (pole) bend.copy(pole);
+    else bend.subVectors(oldElbow,root);
     bend.addScaledVector(line,-bend.dot(line));
     if (bend.lengthSq()<1e-9) return;
     const h=(a*a-b*b+d*d)/(2*d);
@@ -73,6 +75,57 @@ export function createPose(char,model) {
     aim(elbow,hand,goal);
     hand.parent.getWorldQuaternion(parent);
     hand.quaternion.copy(parent.invert()).multiply(wrist);
+  }
+
+  // Hold the soles still while bending to the seat. Both the right hand
+  // and the moving ring use the same hinge angle, including on the way down.
+  const kneePole = new THREE.Vector3(0,0,-1), elbowPole = new THREE.Vector3(.5,-.3,1);
+  const handTarget = new THREE.Vector3(), down = new THREE.Vector3();
+  // Crouch and forward weight transfer for the four different idle rigs.
+  const [drop, forward] = ({
+    zawa:[.46,.015], guchi:[.30,.14], kyon:[.38,.035], onishi:[.39,.245],
+  })[u.name] ?? [0,0];
+  const footTargets = legs.map(() => new THREE.Vector3());
+  function restroomPose() {
+    const {reach:weight, angle, grip, lean, pause} = toiletPose(u.timer);
+    const lifted = angle/restroom.raised;
+    axis.set(-1,0,0);
+    if (head) rotateWorld(head,delta.setFromAxisAngle(axis,.25*lean-.52*weight));
+    if (!spine) return;
+    if (weight > 0) {
+      legs.forEach(({foot},i)=>foot?.getWorldPosition(footTargets[i]));
+      model.position.y -= (drop*(1-lifted) + .15*lifted)*weight;
+      model.position.z += (forward*lifted - .08*(1-lifted))*weight;
+      legs.forEach(({thigh,knee,foot},i)=>{
+        if (!thigh || !knee || !foot) return;
+        foot.getWorldPosition(end);
+        goal.copy(footTargets[i]);
+        kneePole.x = i === 0 ? -.48 : .48;
+        reach(thigh,knee,foot,kneePole);
+      });
+    }
+    rotateWorld(spine,delta.setFromAxisAngle(axis,.10*lean+(1.10-.04*lifted)*weight));
+    // Settle the hands in front of the waist once the ring is upright.
+    if (pause) {
+      for (const {arm,elbow,hand,side} of arms) {
+        if (!arm || !elbow || !hand) continue;
+        hand.getWorldPosition(end);
+        goal.set(restroom.bowl.x-.19*side,end.y+.12,restroom.standingZ-.38).lerp(end,1-pause);
+        elbowPole.x = -side*.68;
+        reach(arm,elbow,hand,elbowPole);
+      }
+    }
+    const {arm, elbow, hand, finger:tip} = arms[1];
+    if (!weight || !arm || !elbow || !hand || !tip) return;
+    hand.getWorldPosition(end); tip.getWorldPosition(finger);
+    down.set(-.12,-.93+.68*lifted,-.38-.57*lifted).setLength(finger.distanceTo(end));
+    handTarget.copy(grip);
+    goal.copy(handTarget).sub(down).lerp(end,1-weight);
+    elbowPole.x = .5;
+    reach(arm,elbow,hand,elbowPole);
+    hand.getWorldPosition(end);
+    tip.getWorldPosition(finger).sub(end).lerp(down,weight);
+    aim(hand,tip,handTarget.addVectors(end,finger));
   }
 
   return function pose(dt,visitors,distance) {
@@ -85,6 +138,9 @@ export function createPose(char,model) {
     bones.forEach((bone,i)=>originals[i].copy(bone.quaternion));
     const weight=walk?.isRunning()?walk.getEffectiveWeight():0;
     model.position.y=weight ? weight*soleOffset(profile,walk.time/walk.getClip().duration) : 0;
+    if (u.toiletStage === 'use' || u.toiletStage === 'exit') {
+      model.position.y += restroom.floor*smooth(7.91,8.44,char.position.x);
+    }
     // Pin one stance toe in world space. Fade out at toe-off and limit
     // correction near sharp corners so the navigation capsule stays authoritative.
     model.position.x=model.position.z=0;
@@ -122,6 +178,7 @@ export function createPose(char,model) {
       rotateWorld(head,delta.setFromAxisAngle(axis,look.pitch));
       rotateWorld(head,delta.setFromAxisAngle(vertical,look.yaw-look.twist*.6));
     }
+    if (u.state==='action' && u.actionType==='TOILET') restroomPose();
     if (u.state==='action' && u.actionType==='DRAWING') {
       const blend=smooth(.8,1.12,u.timer)*smooth(0,.22,durations.DRAWING-u.timer);
       if (blend>0) {
