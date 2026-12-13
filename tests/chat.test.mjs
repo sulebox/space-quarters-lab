@@ -46,12 +46,14 @@ test('one minimal-thinking Flash-Lite request keeps the question separate and re
 
 test('all five voices share the dated facts and distinguish the demo from the ISS plan', async t => {
   const fetch = setup(t);
-  const voices = { sq: 'エスキュー', zawa: '関西弁', guchi: '江戸っ子', onishi: '社長役', kyon: '筋トレ' };
+  const voices = { sq: 'エスキュー', zawa: '天然', guchi: '食いしん坊', onishi: '関西弁', kyon: '筋トレ' };
   for (const [responder, voice] of Object.entries(voices)) {
     await request({ message, responder });
     const { systemInstruction } = JSON.parse(fetch.mock.calls.at(-1).arguments[1].body);
     const text = systemInstruction.parts[0].text;
-    assert.ok(text.includes(voice));
+    const role = text.split('\n')[0];
+    assert.ok(role.includes(voice));
+    if (responder !== 'onishi') assert.doesNotMatch(role, /関西弁/);
     assert.ok(!text.includes(message));
     assert.match(text, /Tree.*Ant.*Spider/s);
     assert.match(text, /地上モデル.*MIG溶接/);
