@@ -1,6 +1,6 @@
 // Restrained, static cyber details. Every stroke shares one instanced box batch;
 // the soft halos reuse the lab's existing 64px radial map. No lights or Bloom.
-export function createCyberAccents(k) {
+export function createCyberAccents(k, door) {
   const stroke = k.m.screen.clone();
   stroke.name = 'lab-cyber-trace';
   stroke.map = null;
@@ -82,16 +82,20 @@ export function createCyberAccents(k) {
   for (const vertex of equator) { segment(top, vertex, .018); segment(bottom, vertex, .018); }
   for (const y of [2.28, 2.34, 2.4]) k.box('cyberTrace', [x, y, z], [.018, .026, .018]);
 
-  // Two short illuminated arcs, not a fully neon vessel or a full-screen glow.
-  for (const start of [15, 195]) {
-    const arc = Array.from({ length: 7 }, (_, i) => {
-      const a = (start + i * 9) * Math.PI / 180;
-      // The existing torus rim protrudes to z=-4.404; stay just in front of it.
-      return [.35 + Math.cos(a) * .66, 1.86 + Math.sin(a) * .66, -4.385];
-    });
-    path(arc, .024);
+  // Two short illuminated arcs travel with the hatch.
+  function doorTrim() {
+    for (const start of [15, 195]) {
+      const arc = Array.from({ length: 7 }, (_, i) => {
+        const a = (start + i * 9) * Math.PI / 180;
+        // The existing torus rim protrudes to z=-4.051; stay just in front of it.
+        return [.35 + Math.cos(a) * .66, 1.86 + Math.sin(a) * .66, -4.035];
+      });
+      path(arc, .024);
+    }
+    k.pad('cyberHalo', [.35, 1.86, -4.127], [1.45, 1.45], [0, 0, 0]);
   }
-  k.pad('cyberHalo', [.35, 1.86, -4.447], [1.45, 1.45], [0, 0, 0]);
+  if (door) k.mount(door, doorTrim);
+  else doorTrim();
 
   // The X-ray side console projects a small diagnostic readout, not another
   // opaque screen. Open corner brackets, a scan target and three data bars
