@@ -37,12 +37,21 @@ export function createLabKit() {
   m.pool=new THREE.MeshBasicMaterial({map:surfaces.radial,color:0x39bbca,transparent:true,opacity:.28,depthWrite:false,blending:THREE.AdditiveBlending});
   m.warmPool=new THREE.MeshBasicMaterial({map:surfaces.radial,color:0xc79149,transparent:true,opacity:.24,depthWrite:false,blending:THREE.AdditiveBlending});
   const g={box:new THREE.BoxGeometry(1,1,1),plane:new THREE.PlaneGeometry(1,1),cylinder:new THREE.CylinderGeometry(.5,.5,1,12),round:new THREE.CylinderGeometry(.5,.5,1,24),ring:new THREE.TorusGeometry(.5,.045,6,24),ball:new THREE.SphereGeometry(.5,10,7)};
+  // Share one batch per material within a rigid assembly. Author the parts in
+  // lab coordinates, then move just the hinge or carriage transform at runtime.
+  let parent = root;
+  function mount(group, build) {
+    const previous = parent;
+    parent = group;
+    if (!group.parent) root.add(group);
+    try { build(); } finally { parent = previous; }
+  }
   const batches = new Map();
   const dummy = new THREE.Object3D();
   function part(geometry,material,position,scale=[1,1,1],rotation=[0,0,0],shadow=false) {
-    const key=`${geometry.uuid}/${material.uuid}/${shadow}`;
-    if(!batches.has(key))batches.set(key,{geometry,material,shadow,matrices:[]});
-    dummy.position.set(...position);dummy.scale.set(...scale);dummy.rotation.set(...rotation);dummy.updateMatrix();
+    const key=`${parent.uuid}/${geometry.uuid}/${material.uuid}/${shadow}`;
+    if(!batches.has(key))batches.set(key,{parent,geometry,material,shadow,matrices:[]});
+    dummy.position.set(...position).sub(parent.position);dummy.scale.set(...scale);dummy.rotation.set(...rotation);dummy.updateMatrix();
     batches.get(key).matrices.push(dummy.matrix.clone());
   }
   const box=(mat,p,s,r=[0,0,0],shadow=false)=>part(g.box,m[mat],p,s,r,shadow);
@@ -63,6 +72,11 @@ export function createLabKit() {
   };
   const screens = new Map();
   const screen=(slot,p,s,r=[0,0,0])=>{
+    const display = m['display'+slot];
+    if(display) {
+      part(g.plane,display,p,[s[0],s[1],1],r);
+      return;
+    }
     if(!screens.has(slot)) {
       const plane=new THREE.PlaneGeometry(1,1),uv=plane.attributes.uv;
       const column=slot%2,row=Math.floor(slot/2);
@@ -89,12 +103,12 @@ export function createLabKit() {
     screen(slot,[x,y+.012,z+.1],[w,h],[-.25,0,0]);
   };
   function finish() {
-    for(const {geometry,material,shadow,matrices} of batches.values()){
+    for(const {parent,geometry,material,shadow,matrices} of batches.values()){
       const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);
       matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix));
       mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=shadow;
       mesh.receiveShadow=!material.isMeshBasicMaterial;mesh.computeBoundingSphere();
-      mesh.name=`${material.name||'lab-detail'}-${matrices.length}`;root.add(mesh);
+      mesh.name=`${material.name||'lab-detail'}-${matrices.length}`;parent.add(mesh);
     }
     // A few cable paths are merged by material, not submitted one-by-one.
     for(const mat of new Set(curves.map(c=>c.mat))){
@@ -113,5 +127,5 @@ export function createLabKit() {
     root.userData.performance={staticBatches:root.children.length,addedLights:0,textureSizes:['256x256','128x128','512x1024','64x64']};
     return root;
   }
-  return {root,m,g,box,cyl,ring,ball,rod,hose,screen,pad,bolt,crate,cup,consolePanel,finish};
+  return {root,m,g,mount,box,cyl,ring,ball,rod,hose,screen,pad,bolt,crate,cup,consolePanel,finish};
 }
