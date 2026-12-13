@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createReaperVisit } from './reaperVisit.js';
-import { createCloakUniforms, patchCloak } from './reaperCloak.js';
+import { createCloakUniforms, createFacing, patchCloak } from './reaperCloak.js';
 
 // Load the optional guest independently, after the regular crew.
 export async function loadReaper(scene, door, options) {
@@ -29,11 +29,6 @@ export async function loadReaper(scene, door, options) {
   material.depthWrite=false;
   material.forceSinglePass=true;
   mesh.renderOrder=4;
-  // A faint violet sheen and an aura keep the dark cloak readable on the
-  // dark floor without making it look solid.
-  material.emissive=new THREE.Color(0x2a1c3c);
-  const aura=createAura();
-  scene.add(aura);
   // The silhouette pass must bend exactly like the visible cloak.
   const cloak=createCloakUniforms();
   patchCloak(depth,cloak,'depth');
@@ -44,12 +39,12 @@ export async function loadReaper(scene, door, options) {
   const size=2.63/(bounds.max.y-bounds.min.y);
   const toEye=new THREE.Vector3(), backOffset=new THREE.Vector3(), right=new THREE.Vector3();
   const last={x:0,z:0}, velocity={x:0,z:0};
-  let clock=0, facing=0, host=null, neck, seen=false, flip=1, lean=0, trail=0;
+  let clock=0, facing=0, host=null, neck, seen=false, lean=0, trail=0;
+  const turnRound=createFacing();
   return (dt,chars,camera)=>{
     const s=visit.update(dt,chars);
     door.set('reaper',s.open);
     ghost.visible=s.fade>0;
-    aura.visible=ghost.visible;
     if (!ghost.visible) { seen=false; return; }
     clock+=dt;
     // Measure the actual drift (any phase), smoothed, in screen terms.
@@ -66,8 +61,7 @@ export async function loadReaper(scene, door, options) {
     const leaving=s.phase==='return' || s.phase==='exit';
     // The ragged hem is authored trailing to the left: mirror the figure when
     // it drifts leftwards so the strands always stream out behind it.
-    const flipTo=leaving ? 1 : Math.abs(across)>.3 ? Math.sign(across) : Math.sign(flip) || 1;
-    flip+=(flipTo-flip)*(1-Math.exp(-5*dt));
+    const flip=turnRound(dt,across,leaving);
     lean+=(-THREE.MathUtils.clamp(across*.075,-.24,.24)*(1-s.cling)-lean)*(1-Math.exp(-4*dt));
     trail+=(Math.min(speed/3.5,1)*(1-.55*s.cling)-trail)*(1-Math.exp(-3*dt));
     cloak.cloakTime.value+=dt*(1+.45*Math.min(speed,4));
@@ -93,32 +87,11 @@ export async function loadReaper(scene, door, options) {
     ghost.position.y+=bob*(.105-.065*s.cling);
     ghost.rotation.set(-.16+.04*bob-.08*trail,yaw+facing+.15*sway,-.07*sway-.19*s.cling+lean,'YXZ');
     const scale=size*(1-.08*s.cling);
-    // Pass through a thin sliver rather than a hard mirror when turning round.
-    ghost.scale.set(scale*(flip<0 ? -1 : 1)*Math.max(Math.abs(flip),.08),scale,scale);
+    // A quick turn through a thin sliver rather than a hard mirror.
+    ghost.scale.set(scale*(flip<0 ? -1 : 1)*Math.max(Math.abs(flip),.06),scale,scale);
     // A faint, uneven shimmer keeps it from reading as a flat cut-out.
     const shimmer=.93+.07*Math.sin(clock*7.3)*Math.sin(clock*2.1+1);
     material.opacity=.66*s.fade*shimmer;
-    aura.position.copy(ghost.position);
-    aura.position.y-=.15;
-    aura.scale.setScalar(2.9*(1-.12*s.cling)*(1+.04*sway));
-    aura.material.opacity=.3*s.fade*shimmer;
   };
 }
 
-function createAura() {
-  const canvas=document.createElement('canvas');
-  canvas.width=canvas.height=128;
-  const g=canvas.getContext('2d'), glow=g.createRadialGradient(64,64,4,64,64,64);
-  glow.addColorStop(0,'rgba(170,140,255,.55)');
-  glow.addColorStop(.45,'rgba(110,80,200,.2)');
-  glow.addColorStop(1,'rgba(60,40,140,0)');
-  g.fillStyle=glow;
-  g.fillRect(0,0,128,128);
-  const texture=new THREE.CanvasTexture(canvas);
-  texture.colorSpace=THREE.SRGBColorSpace;
-  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({ map:texture, transparent:true,
-    depthWrite:false, blending:THREE.AdditiveBlending, opacity:0 }));
-  sprite.renderOrder=2;
-  sprite.visible=false;
-  return sprite;
-}

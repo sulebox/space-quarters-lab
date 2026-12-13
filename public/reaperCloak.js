@@ -45,3 +45,18 @@ export function patchCloak(material, uniforms, key) {
   };
   material.needsUpdate = true;
 }
+
+// Which way the figure faces on screen (+1 as authored, -1 mirrored). Only
+// turn after a clear, sustained drift the other way, then turn quickly, so
+// the figure is never left part-way through the turn looking flattened.
+export function createFacing({ threshold=.55, hold=.4, turnSeconds=.24 }={}) {
+  let facing=1, width=1, pending=0;
+  return (dt, across, lock=false) => {
+    const want = lock ? 1 : Math.abs(across) > threshold ? Math.sign(across) : facing;
+    pending = want !== facing ? pending+dt : 0;
+    if (pending >= hold || (lock && want !== facing)) { facing = want; pending = 0; }
+    const step = 2*dt/turnSeconds;
+    width = facing > 0 ? Math.min(1, width+step) : Math.max(-1, width-step);
+    return width;
+  };
+}
