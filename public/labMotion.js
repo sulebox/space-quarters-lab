@@ -21,6 +21,7 @@ export function turn(char,to,dt,rate=9) {
 }
 
 export const walkSpeed = 1.83;
+export const walkingSpeed = char => walkSpeed * (1 - .22 * (char.userData.haunt ?? 0));
 const lookAhead = 1.4;
 const passingSides = new WeakMap();
 
@@ -77,7 +78,7 @@ export function planPassing(chars, navigationFor) {
     const goal = char.userData.state.startsWith('move') && nav.nextWaypoint(char);
     const dx = goal ? goal.x-x : 0, dz = goal ? goal.z-z : 0;
     const length = Math.hypot(dx,dz);
-    const scale = length > 0 ? walkSpeed / length : 0;
+    const scale = length > 0 ? walkingSpeed(char) / length : 0;
     if (!passingSides.has(char)) passingSides.set(char, new WeakMap());
     return {char, nav, x, z, vx:dx*scale, vz:dz*scale, sides:passingSides.get(char)};
   });
@@ -116,6 +117,7 @@ export function attention(char, visitors) {
     return result;
   }
   if (state==='speaking' || config.type==='robot' || actionType==='SWIM') return result;
+  if (char.userData.haunt) result.pitch=.26*char.userData.haunt;
   let best=0;
   for (const other of visitors) {
     if (other===char) continue;
