@@ -36,7 +36,8 @@
     .msg { margin-bottom: 8px; font-size: 14px; line-height: 1.4; max-width: 80%; padding: 8px 12px; border-radius: 8px; animation: fadeIn 0.3s ease; }
     .msg.user { margin-left: auto; background: linear-gradient(135deg, #1e6f93, #1b927f); color: #f2fffa; border: 1px solid rgba(99,230,182,.35); border-bottom-right-radius: 2px; }
     .msg.bot { margin-right: auto; background: rgba(18,24,56,.9); color: #e3f4ee; border: 1px solid rgba(99,230,182,.38); border-bottom-left-radius: 2px; box-shadow: 0 4px 14px rgba(0,0,0,.3), 0 0 12px rgba(99,230,182,.08); }
-    .msg.name { font-size: 10px; color: #7fd9b9; margin-bottom: 2px; display: block; }
+    .msg.user, .msg.bot { white-space: pre-line; overflow-wrap: anywhere; }
+    .msg.name { font-size: 10px; color: #7fd9b9; margin-bottom: 2px; display: block; padding: 0; }
 
     @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
     
@@ -61,10 +62,7 @@
   <div id="chat-interface">
     <div class="chat-container">
       <div id="chat-log">
-        <div class="msg bot">
-          <span class="msg name">sq (Robot)</span>
-          Space Quarters Labへようこそ！<br>
-        </div>
+        <div class="msg bot"><span class="msg name">sq (Robot)</span>Space Quarters Labへようこそ！</div>
       </div>
       <form id="input-area">
         <input type="text" id="chat-input" placeholder="質問を入力..." autocomplete="off" />
@@ -641,7 +639,7 @@
           n.className='msg name'; n.textContent=name;
           d.appendChild(n);
       }
-      d.innerHTML = text.replace(/\n/g, '<br>');
+      d.appendChild(document.createTextNode(text));
       log.appendChild(d);
       log.scrollTop = log.scrollHeight;
     }
@@ -670,7 +668,7 @@
             responder.userData.state = 'speaking';
             responder.userData.timer = 0;
           }
-          updateBubble(responder, 'ブイン...');
+          updateBubble(responder, responderKey === 'sq' ? 'ブイン...' : 'ええと...');
       }
 
       try {
@@ -679,7 +677,14 @@
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({ message: txt, responder: responderKey })
         });
+        if (res.status === 429) {
+          addMsg('今はチャットの利用上限に達しています。時間をおいてお試しください。', 'bot');
+          if (responder) updateBubble(responder, 'ちょっと待ってね');
+          return;
+        }
+        if (!res.ok) throw new Error('Chat unavailable');
         const data = await res.json();
+        if (typeof data.reply !== 'string' || !data.reply.trim()) throw new Error('Empty reply');
         
         addMsg(data.reply, 'bot', responderKey.toUpperCase());
         if (responder) updateBubble(responder, data.reply.substring(0, 10) + '...');
