@@ -4,7 +4,7 @@ import { clamp, smooth, durations } from './labCycles.js';
 import { restroom, toiletPose } from './toiletQueue.js';
 import { cadChair } from './cadStation.js';
 import { rocketButton } from './labLayout.js';
-import { liftOff, touchdown, rocketPose } from './rocketFlight.js';
+import { liftOff, rocketOperatorDuration, rocketPose } from './rocketFlight.js';
 
 const vertical=new THREE.Vector3(0,1,0);
 
@@ -192,7 +192,7 @@ export function createPose(char,model) {
     }
     const focus=attention(char,visitors);
     if (u.state==='action' && u.actionType==='ROCKET') {
-      const sky = smooth(liftOff, liftOff+1.45, u.timer) * smooth(touchdown, touchdown-2.35, u.timer);
+      const sky = smooth(liftOff, liftOff+1.45, u.timer) * smooth(rocketOperatorDuration, rocketOperatorDuration-.55, u.timer);
       focus.pitch = .34*smooth(liftOff-1.6,liftOff-.9,u.timer)*smooth(liftOff+.35,liftOff,u.timer) - .88*sky;
       pressLaunchButton();
     }
