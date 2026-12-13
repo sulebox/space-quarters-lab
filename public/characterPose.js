@@ -3,6 +3,8 @@ import { attention, gait, soleOffset, sitSeconds } from './labMotion.js';
 import { clamp, smooth, durations } from './labCycles.js';
 import { restroom, toiletPose } from './toiletQueue.js';
 import { cadChair } from './cadStation.js';
+import { rocketButton } from './labLayout.js';
+import { liftOff, touchdown, rocketPose } from './rocketFlight.js';
 
 const vertical=new THREE.Vector3(0,1,0);
 
@@ -86,6 +88,25 @@ export function createPose(char,model) {
     zawa:[.46,.015], guchi:[.30,.14], kyon:[.38,.035], onishi:[.39,.245],
   })[u.name] ?? [0,0];
   const footTargets = legs.map(() => new THREE.Vector3());
+  const launchPole = new THREE.Vector3(.16,-.82,.48);
+
+  const launchTip = find('LeftHandIndex4') ?? arms[0].finger;
+  function pressLaunchButton() {
+    const weight = smooth(liftOff-1.15, liftOff-.3, u.timer) * smooth(liftOff+.7, liftOff+.08, u.timer);
+    const {arm, elbow, hand} = arms[0], tip = launchTip;
+    if (!weight || !arm || !elbow || !hand || !tip) return;
+    const {press} = rocketPose(u.timer);
+    hand.getWorldPosition(end);
+    tip.getWorldPosition(finger);
+    down.set(-.81,-.59,0).setLength(finger.distanceTo(end));
+    handTarget.set(rocketButton.x, rocketButton.y - rocketButton.stroke*press + .05, rocketButton.z);
+    goal.copy(handTarget).sub(down).lerp(end,1-weight);
+    reach(arm,elbow,hand,launchPole);
+    hand.getWorldPosition(end);
+    tip.getWorldPosition(finger).sub(end).lerp(down,weight);
+    aim(hand,tip,handTarget.addVectors(end,finger));
+  }
+
   function restroomPose() {
     const {reach:weight, angle, grip, lean, pause} = toiletPose(u.timer);
     const lifted = angle/restroom.raised;
@@ -170,6 +191,11 @@ export function createPose(char,model) {
       }
     }
     const focus=attention(char,visitors);
+    if (u.state==='action' && u.actionType==='ROCKET') {
+      const sky = smooth(liftOff, liftOff+1.45, u.timer) * smooth(touchdown, touchdown-2.35, u.timer);
+      focus.pitch = .34*smooth(liftOff-1.6,liftOff-.9,u.timer)*smooth(liftOff+.35,liftOff,u.timer) - .88*sky;
+      pressLaunchButton();
+    }
     for (const key of ['yaw','pitch','twist']) look[key]+=(focus[key]-look[key])*(1-Math.exp(-7*dt));
     if (chest) rotateWorld(chest,delta.setFromAxisAngle(vertical,look.twist));
     if (head) {
