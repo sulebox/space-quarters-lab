@@ -399,7 +399,8 @@
       
       char.userData.state = 'move';
       char.userData.actionType = taskKey;
-      updateBubble(char, action.msg);
+      const seconds = char.position.distanceTo(char.userData.targetPos) / walkSpeed;
+      updateBubble(char, talk.walkingLine(char, seconds, action.msg));
     }
 
     function setAction(char, name, fade=.16) {
@@ -578,6 +579,7 @@
                     updateBubble(char, '♪〜'); 
                 }
                 else if (isWork) {
+                    updateBubble(char, ACTIONS[ud.actionType].msg);
                     ud.state = 'action';
                     ud.timer = 0;
                     if (ud.config.type === 'human') {
