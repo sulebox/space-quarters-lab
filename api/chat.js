@@ -1,91 +1,97 @@
-// api/chat.js
-import { GoogleGenerativeAI } from '@google/generative-ai';
-
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-
-// Space Quarters Knowledge Base
+// Public sources for SQ_KNOWLEDGE. Review the dates and milestones together.
+// 創業・共同研究 https://prtimes.jp/main/html/rd/p/000000011.000115275.html
+// シード・受注 https://prtimes.jp/main/html/rd/p/000000016.000115275.html
+// 航空機試験 https://prtimes.jp/main/html/rd/p/000000018.000115275.html
+// 月面研究 https://prtimes.jp/main/html/rd/p/000000020.000115275.html
+// DAIQ・開発目標 https://prtimes.jp/main/html/rd/p/000000021.000115275.html
+// IVS https://prtimes.jp/main/html/rd/p/000000022.000115275.html
+// きぼう https://prtimes.jp/main/html/rd/p/000000023.000115275.html
+// プレシリーズA https://prtimes.jp/main/html/rd/p/000000024.000115275.html
+// 試験サービス https://prtimes.jp/main/html/rd/p/000000025.000115275.html
+// アンテナ採択 https://fund.jaxa.jp/selectedcompany/theme183/
 const SQ_KNOWLEDGE = `
-【Space Quarters 知識データベース】
-[企業概要]
-東北大学発のディープテック・スタートアップ。アカデミアの理論と、IHI出身エンジニアの実践知を融合。
-ミッション：「人類の可能性を拡げ続ける」。宇宙を単なる通過点ではなく、生活の場に変える。
-事業領域：ISAM（軌道上サービス・組立・製造）市場における「組立」と「製造」に特化。
+【株式会社Space Quarters｜2026年12月13日までに確認した公開情報】
+[会社と目的]
+東北大学発の宇宙建築スタートアップ。2022年6月24日設立。創業者・代表取締役CEOは大西正悟（IHI、WHILL出身）。本社は東京都渋谷区、神奈川ラボは川崎市。ミッションは「人類の可能性を拡げ続ける」。
+ロケットの先端カバー（フェアリング）に収まるよう建材を分けて運び、軌道上で組み立てる。完成時の大きさがロケットの直径に縛られにくくなる。宇宙での組立・製造・修理（ISAMの領域）や月面建設の技術を開発中。
 
-[コア技術：SQuWiS (Space Quarters Welding Robot System)]
-宇宙空間で大型構造物を建設するための電子ビーム溶接ロボットシステム。
-(A) 溶接ロボット：壁面自走型（Wall-Climbing）。構造物を足場にして移動し、巨大な構造物を構築可能。
-(B) パネル位置決めロボット (PPR)：建材を正確な位置に配置・保持。
-技術：電子ビーム溶接(EBW)を採用。宇宙は天然の真空環境で設備を簡素化でき、高エネルギー密度で熱影響を最小限に抑えられる。レーザーやアークより宇宙に最適。
-技術革新：高電圧電源の小型化、真空中での排熱処理、通信遅延対応のエッジAI制御。
+[軌道上組立ロボットシステム DAIQ]
+役割の違う小型ロボット3種類が協調する。種類の数と実際に使う台数は別。
+・Tree は棚に積んだパネルを下から取り出す。走行アームを備え、曲面パネルも扱える。
+・Ant はパネルの縁のレールを走る。複数台で次のパネルを運び、位置を合わせて仮組みする。置いたパネルが次の足場になるので、機体が小さくても施工範囲を広げられる。
+・Spider は隣り合うパネルのレールをまたいでつかみ、相対位置を微調整して接合する。宇宙用は電子ビーム溶接を想定。
+2026年6月5日、地上モデルで組立・溶接動作の実証成功を発表。公開動画は大気中のためMIG溶接。軌道上実証は今後。
 
-[解決課題：フェアリング・トラップ]
-ロケット先端（フェアリング）のサイズ制限という課題を、「Launch Materials, Not Structures」（構造物ではなく建材を打上げる）で解決。
-パネル等を高密度に梱包して打ち上げ、宇宙で溶接。輸送効率が数倍向上し、km級の巨大インフラ（次世代アンテナ、居住施設）が可能に。
+[電子ビーム溶接とX線検査]
+電子ビーム溶接（EBW）は電子のエネルギーで接合部を局所的に溶かす。宇宙では周囲の真空を活用できる。電力や放熱の制約に対応するため省エネ・小型化を追求。2026年3月発表の装置は高圧電源と電子銃の合計が7kg以下。
+X線透過検査は、溶接した部分を壊さず内部の欠陥を調べる。機械的な強さなどは回収後の試験でも評価する計画。
+2024年度からJAXA、大林組、オリガミ・イーティーエスと材料接合を共同研究。2026年3月19日、航空機の高真空チャンバーを使い、微小重力・月面重力を模擬した試験で金属やレゴリス建材の接合に成功したと発表。大林組提供のレゴリス焼結体も約1/6Gで接合した。
+2026年11月4日、Space BDとISS「きぼう」船外の実験設備 i-SEEP の利用契約を結んだと発表。2028年に電子ビーム溶接とX線透過検査を実証し、溶接試験片を地球に持ち帰って調べる計画。DAIQによる軌道上建築の実証目標は2029年、商用化目標は2031年（6月発表）。
 
-[ビジネスと市場]
-ターゲット：商用宇宙ステーション(CLD)の増改築、通信インフラ（巨大アンテナ）、月面開発（レゴリス建材）。
-経済性：ロケット積載効率3-5倍向上。
+[月面・アンテナ・試験サービス]
+2026年4月27日発表。JAXA宇宙戦略基金の第二期で、東北大学の吉田和哉特任教授が率いる月面インフラ研究に連携機関として採択。月の砂（レゴリス）を電子ビームで溶かして固める技術と照射装置を担当。現地の材料で着陸パッドや走行路を造るのが狙い。
+2026年11月24日、ダイヤモンドエアサービス（DAS）と国内で試験サービスを開始。航空機の放物線飛行と専用高真空チャンバーを組み合わせる。微小重力は1回約20秒、1フライトで6〜10回程度。月や火星の重力も模擬できる。
+2026年11月27日、JAXA宇宙戦略基金の第三期で、大口径・高精度のアンテナ反射鏡を軌道上で組み立てて通信実証する課題に代表機関として採択。研究代表者は大西正悟。採択は実証の完了を意味しない。
+将来構想には、静止衛星とスマホの直接通信を目指す100m級以上のアンテナ、大型宇宙ステーション、宇宙太陽光発電がある。基金の課題での寸法や交付額は推測しない。
 
-[パートナーシップ]
-JAXA（革新的材料接合）、大林組（月面基地）、スカパーJSAT（超大型アンテナ）、IHIエアロスペース（推進系）。
-
-[競合優位性]
-GITAIは「汎用作業（交換等）」だが、Space Quartersは「建設（溶接・組立）」の最上流工程に特化。
-米国勢がポリマー（樹脂）中心なのに対し、高強度な「金属」構造物に強み。
-
-[ロードマップ (2025年11月時点)]
-2025年10月：シードラウンド7.5億円調達（Frontier Innovations, 東急建設CVC, 三菱UFJキャピタル等）。
-〜2026年：地上技術実証 (Ground PoC)。
-2027〜2028年：軌道上実証 (In-Orbit Demonstration)。宇宙での溶接実証。
-2030年以降：商用サービス、月面参画。
+[資金・実績]
+2025年10月のシード調達は7.5億円。同月の発表でスカパーJSAT、JAXA、大林組、IHIエアロスペースからの受注実績を公表。
+2026年7月、IVS2026 LAUNCHPADで優勝。11月13日、グローバル・ブレイン主導のプレシリーズAで約9.1億円を調達したと発表。エンジェルからの累計は約18.2億円。東急建設系ファンド、KII、ANA未来創造ファンドなどが参加。DAIQの開発・軌道上実証・事業化を進める。
+公式サイト https://space-quarters.com/
 `;
+
+const personas = {
+  sq: '案内ロボットのSQ（エスキュー）。赤い目の金属製ロボット。好奇心旺盛で「〜だよ」「〜なんだ」と話し、時々「ピピッ」「ブイン」と鳴く。興奮すると冷却ファン全開。',
+  zawa: '溶接担当のzawa。職人気質で「〜やね」「〜やな」と関西弁で話す。',
+  guchi: 'X線検査担当のguchi。少し心配性な江戸っ子で「〜ですね」と丁寧に話す。接合部の品質を気にする。',
+  onishi: '社長役のonishi。事業の狙いや開発の見通しを明るく率直に話す。実在の社長本人の発言として語らない。',
+  kyon: '筋トレ好きのkyon。元気で親しみやすく、体を動かす話が得意。',
+};
+
+const MODEL = 'gemini-3.5-flash-lite';
+const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
+
+function instructions(responder) {
+  const role = typeof responder === 'string' && Object.hasOwn(personas, responder)
+    ? personas[responder] : personas.sq;
+  return `あなたはSpace Quarters Labのキャラクター、${role}
+質問に直接、普段は日本語で1〜3文の短い会話として答える。挨拶や雑談には自然に応じる。名前の前置きやMarkdownは不要。
+会社の話は以下の公開情報に基づく。実験場所と時期を区別し、計画や目標には「予定」「目標」と付ける。確認できない事実や非公開の仕様を作らない。ラボの演出を実際の設備や社員の行動として説明しない。
+${SQ_KNOWLEDGE}`;
+}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end();
-
-  const { message, responder } = req.body;
-
-  // キャラクター定義
-  const personas = {
-    zawa: `あなたはSpace Quarters Labの研究員「zawa」です。溶接の専門家です。職人気質で、「〜やね」「〜やな」と関西弁で短く話します。Space Quartersの電子ビーム溶接技術の凄さをよく理解しています。`,
-    
-    guchi: `あなたはSpace Quarters Labの研究員「guchi」です。X線検査の担当です。心配性で丁寧語（「〜ですね」）を使いますが江戸っ子で短く話します。溶接箇所の気密性や強度をいつも気にしています。`,
-    
-    sq: `
-    あなたはSpace Quartersの自律型アシスタントロボット「SQ（エスキュー）」です。
-    
-    【キャラクター設定】
-    - 外見: 目は赤く光り、体はきれいな金属製。
-    - 性格: 好奇心旺盛、ペット感がある、スターウォーズのR2D2のような愛嬌。
-    - 口調: 丁寧語だが、すこし幼い感じのトーン（例：「だよ」「〜なんだ」「〜っておもうんだよね」）。
-    - 特徴: 語尾や文中に時折、機械的なノイズ音を混ぜる（例：「ブイン」「ガガッ」「ウィーン」「ピピっ」）。
-    - 状態: 感情が高ぶると「ちょっとオーバーヒートするかも」「冷却ファン全開！」などの機械的な表現を使う。
-    - 役割: 以下の【Space Quarters 知識データベース】に基づいて、ユーザーの質問に答えること。
-    
-    ${SQ_KNOWLEDGE}
-    
-    回答は短めに、フレンドリーに答えてください。
-    `
-  };
-
-  const systemInstruction = personas[responder] || personas['sq'];
+  const { message, responder } = req.body ?? {};
+  if (typeof message !== 'string' || !message.trim()) {
+    return res.status(400).json({ error: 'Invalid message' });
+  }
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return res.status(503).json({ error: 'Chat unavailable' });
 
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
-    const chat = model.startChat({
-      history: [
-        { role: "user", parts: [{ text: systemInstruction }] },
-        { role: "model", parts: [{ text: responder === 'sq' ? "ブイン！ワカリマシタ。ボクハ SQ ダヨ。ガガッ" : "了解しました。" }] },
-      ],
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      signal: AbortSignal.timeout(15000),
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: instructions(responder) }] },
+        contents: [{ role: 'user', parts: [{ text: message.trim() }] }],
+        generationConfig: { thinkingConfig: { thinkingLevel: 'MINIMAL' }, maxOutputTokens: 512 },
+      }),
     });
-
-    const result = await chat.sendMessage(message);
-    const response = await result.response;
-    const text = response.text();
-
-    res.status(200).json({ reply: text });
+    if (!response.ok) {
+      console.error('Gemini request failed', response.status);
+      return res.status(response.status === 429 ? 429 : 502).json({ error: 'Chat unavailable' });
+    }
+    const data = await response.json();
+    const reply = data.candidates?.[0]?.content?.parts
+      ?.filter(part => !part.thought && typeof part.text === 'string')
+      .map(part => part.text).join('').trim();
+    if (!reply) return res.status(502).json({ error: 'No reply' });
+    return res.status(200).json({ reply });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    const timeout = error?.name === 'TimeoutError';
+    return res.status(timeout ? 504 : 502).json({ error: 'Chat unavailable' });
   }
 }
