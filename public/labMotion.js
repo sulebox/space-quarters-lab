@@ -137,5 +137,12 @@ export function attention(char, visitors) {
     }
   }
   result.twist=clamp(result.twist,-.42,.42);
+  // Look up after something that just flew past (the visiting ravens).
+  const gaze=char.userData.gaze;
+  if (gaze?.weight) {
+    const angle=deltaAngle(char.rotation.y,Math.atan2(gaze.x-char.position.x,gaze.z-char.position.z));
+    result.yaw+=(clamp(angle,-.86,.86)*.8-result.yaw)*gaze.weight;
+    result.pitch+=(-.42-result.pitch)*gaze.weight;
+  }
   return result;
 }
