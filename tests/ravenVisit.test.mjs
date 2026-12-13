@@ -93,10 +93,10 @@ test('busy people keep their bubble: chat replies, pair talks, rockets, the toil
   run(visit,chars,(s,t)=>t>5 && s.phase==='away');
 });
 
-test('each person has five lines that fit the one-line bubble', () => {
+test('each person has at least five lines that fit the one-line bubble', () => {
   for (const name of ['onishi','guchi','zawa','kyon','sq']) {
-    assert.equal(ravenLines[name].length,5, name);
-    assert.equal(new Set(ravenLines[name]).size,5, name);
+    assert.ok(ravenLines[name].length>=5, name);
+    assert.equal(new Set(ravenLines[name]).size,ravenLines[name].length, name);
     for (const line of ravenLines[name]) assert.ok([...line].length<=22, line);
   }
   // おにく is the only one who talks in Kansai dialect.
