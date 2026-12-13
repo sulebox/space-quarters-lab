@@ -16,7 +16,7 @@ export function responderFor(message) {
 }
 
 const canStop = ({userData: u}) => u.config.type === 'human' && u.state === 'move'
-  && !u.toiletStage && u.actionType !== 'SWIM' && u.actionType !== 'ROCKET';
+  && u.haunt == null && !u.toiletStage && u.actionType !== 'SWIM' && u.actionType !== 'ROCKET';
 
 // Draw without replacement. Also avoid a repeat across the deck boundary.
 function makeDraw(items, random) {
