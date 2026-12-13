@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createToiletMotion, restroom } from './toiletQueue.js';
 import { armPose, createCycles, smooth, vacuumPhase, xrayPhase } from './labCycles.js';
 import { createDisplays } from './labDisplays.js';
 
@@ -113,14 +114,66 @@ function makeCoffee({root,m,g}) {
   };
 }
 
+function makeRestroom({root, mount, m, g, box, rod, ring, screen}) {
+  const motion = createToiletMotion();
+  const {bowl, hinge} = restroom;
+  const seat = new THREE.Group();
+  seat.name = 'toilet-seat';
+  seat.position.set(bowl.x,hinge.y,hinge.z);
+  rod('steel',[8.87,hinge.y,hinge.z],[9.35,hinge.y,hinge.z],.034);
+  for (const x of [8.9,9.32]) box('ceramic',[x,.923,hinge.z],[.08,.1,.1]);
+  mount(seat, () => {
+    ring('ceramic',[bowl.x,hinge.y,bowl.z],.35,[-Math.PI/2,0,0]);
+    ring('ceramic',[bowl.x,hinge.y,bowl.z],.312,[-Math.PI/2,0,0]);
+    for (const x of [8.98,9.24]) box('ceramic',[x,hinge.y,6.71],[.12,.058,.13]);
+  });
+
+  // Two leaves on parallel rails nest beside the front jamb. The leading
+  // leaf travels twice as far so neither panel swings into the aisle.
+  const {trackStart:start,leafWidth:w} = restroom;
+  box('dark',[7.99,3.86,start+1.5*w],[.28,.23,3*w+.08]);
+  box('edge',[7.99,.034,start+1.5*w],[.25,.04,3*w+.08]);
+  const panels = [7.93,8.03].map((x,i) => {
+    const leaf = new THREE.Group(), z = start+(.5+i)*w;
+    leaf.name = 'toilet-slide-'+i;
+    leaf.position.set(x,1.90,z);
+    mount(leaf, () => {
+      box('panel',[x,1.90,z],[.068,3.66,w+.02]);
+      for (const sign of [-1,1]) box('edge',[x,1.90,z+sign*(w/2-.015)],[.08,3.66,.045]);
+      for (const y of [.19,3.58]) box('dark',[x,y,z],[.075,.13,w-.02]);
+      box('edge',[x,1.43,z-.40],[.084,.66,.095]);
+      if (i === 0) {
+        for (const side of [-1,1]) {
+          screen(5,[x+side*.042,2.62,z],[.81,.91],[0,side*Math.PI/2,0]);
+        }
+      }
+    });
+    return leaf;
+  });
+  const indicator = new THREE.Mesh(g.box,m.led);
+  indicator.name = 'toilet-status';
+  indicator.position.set(8.05,3.89,start+w);
+  indicator.scale.set(.50,.115,.78);
+  root.add(indicator);
+  return (dt,visitors) => {
+    const state = motion(dt,visitors);
+    panels[0].position.z = start+w*(.5+2*state.open);
+    panels[1].position.z = start+w*(1.5+state.open);
+    seat.rotation.x = -state.angle;
+    indicator.material = state.occupied ? m.amber : m.led;
+  };
+}
+
 export function createMachines(kit) {
   const door=new THREE.Group(), tray=new THREE.Group();
   door.name='vacuum-door'; door.position.set(1.66,1.86,-4.24);
   tray.name='xray-sample'; tray.position.set(6.05,1.344,-3.95);
+  const updateRestroom = makeRestroom(kit);
   const arms=[makeArm(kit,-1),makeArm(kit,1)];
   const coffee=makeCoffee(kit), displays=createDisplays(kit), advance=createCycles();
   let reverse=false, feeding=false;
   function update(dt,characters) {
+    updateRestroom(dt,characters);
     const timers = advance(dt,characters);
     const feed=timers.get('XRAY');
     if (feeding && feed == null) reverse=!reverse;
