@@ -104,10 +104,11 @@
     import { createLabTalk, nicknames, responderFor } from './labTalk.js';
     import { createPose } from './characterPose.js';
     import { durations, smooth } from './labCycles.js';
-    import { chairPosition, deltaAngle, gait, planPassing, sitSeconds, turn, walkSpeed } from './labMotion.js';
+    import { chairPosition, deltaAngle, gait, planPassing, sitSeconds, turn, walkSpeed, walkingSpeed } from './labMotion.js';
     import { weldingStation, vacuumConsole, LAB_OBSTACLES, rocketPad, rocketStand } from './labLayout.js';
     import { createRocketFlight, rocketOperatorDuration, rocketIntent, rocketLine } from './rocketFlight.js';
     import { createLabRocket } from './labRocket.js';
+    import { loadReaper } from './labReaper.js';
 
     // ---- Setup ----
     const $ = (id) => document.getElementById(id);
@@ -145,6 +146,10 @@
     // An opt-in walkthrough for reviewing the entire visit on reload.
     const demo = new URLSearchParams(window.location?.search).get('demo');
     const restroomPreview = demo === 'toilet';
+    const reaperPreview = demo === 'reaper';
+    if (reaperPreview) {
+      cameraControls.focus([-7.05,0,-.35], [9,12,23], window.innerWidth < 800 ? .63 : 1.3);
+    }
     if (demo === 'rocket') {
       cameraControls.focus([rocketPad.x + .96, 0, rocketPad.z - 2.4], [4,13,23], window.innerWidth < 800 ? .88 : 1.7);
     }
@@ -195,6 +200,7 @@
     const environment = createLabEnvironment(scene);
     const flight = createRocketFlight();
     const rocket = createLabRocket(scene);
+    let updateReaper;
 
     // ---- Character Logic ----
     const gltfLoader = new GLTFLoader();
@@ -321,7 +327,7 @@
 
     function updateBubblePos(char) {
       if (!char.userData.bubble || char.userData.bubble.style.opacity == 0) return;
-      const offset = char.userData.config.type === 'robot' ? 3.2 : 3.8;
+      const offset = char.userData.haunt != null ? 5.15 : char.userData.config.type === 'robot' ? 3.2 : 3.8;
       bubbleProjector.update(char.userData.bubble, char.position, offset);
     }
 
@@ -479,6 +485,10 @@
           group.userData.pose = createPose(group, model);
           setAction(group, 'idle');
         }
+        if (reaperPreview && (name === 'zawa' || name === 'guchi')) {
+          group.position.copy(name === 'zawa' ? WELDING_POS : new THREE.Vector3(-8.9,0,5.2));
+          return group;
+        }
         if (talk.previewPair?.includes(name)) {
           const side = talk.previewPair[0] === name ? -1 : 1;
           group.position.set(side * 2.75, 0, 6.9);
@@ -561,7 +571,7 @@
           }
 
           const { x, z } = char.position;
-          const movement = navigationFor(char).step(char, dt * walkSpeed, steering[i]);
+          const movement = navigationFor(char).step(char, dt * walkingSpeed(char), steering[i]);
           ud.distance = Math.hypot(char.position.x-x,char.position.z-z);
           if (movement.blocked) {
             pickNextAction(char);
@@ -681,6 +691,7 @@
              if (ud.timer > 8.0) pickNextAction(char);
         }
       });
+      updateReaper?.(dt, charArray, camera);
       for (const char of charArray) {
         const u = char.userData;
         u.pose?.(dt,charArray,u.distance);
@@ -698,6 +709,28 @@
     // Draw the lab immediately. Decode at most two characters at a time, with
     // the greeting robot first; chat and orbit controls are already usable.
     const loaded = loadCharacterQueue(['sq', 'zawa', 'guchi', 'onishi', 'kyon'], loadCharacter);
+    if (!demo || reaperPreview) loaded.then(async () => {
+      // Only the demo stages two walks near the hatch. Normal visits choose
+      // from people already on their way somewhere, without rerouting them.
+      function stageWalker(index) {
+        const c = index ? chars.guchi : chars.zawa;
+        if (c?.userData.state !== 'idle') return;
+        c.userData.targetPos = index ? new THREE.Vector3(-6.7,0,-2.55) : new THREE.Vector3(-5.5,0,5.8);
+        c.userData.actionType = 'IDLE';
+        c.userData.state = 'move';
+        return c;
+      }
+      try {
+        updateReaper = await loadReaper(scene, environment.hatch, {
+          preview:reaperPreview, stageWalker, onThought:updateBubble,
+        });
+      } catch (error) {
+        console.warn('Optional reaper unavailable', error);
+        if (reaperPreview) for (const c of Object.values(chars)) {
+          if (c.userData.state === 'idle') pickNextAction(c);
+        }
+      }
+    });
     // Only the optional preview stages a crossing. Resume the usual task
     // lottery afterwards, even if one model didn't load or chat intervened.
     if (demo === 'talk') loaded.then(() => {
