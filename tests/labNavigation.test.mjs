@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createLabNavigation } from '../public/labNavigation.js';
-import { ROBOT_OBSTACLES, LAB_OBSTACLES, LAB_BOUNDS, weldingStation } from '../public/labLayout.js';
+import { ROBOT_OBSTACLES, LAB_OBSTACLES, LAB_BOUNDS, weldingStation, vacuumConsole } from '../public/labLayout.js';
 import { cadChair } from '../public/cadStation.js';
 import { xrayApproach } from '../public/xrayStation.js';
 import { createToiletQueue } from '../public/toiletQueue.js';
@@ -40,7 +40,7 @@ function walk(nav, char, radius, maxFrames = 3000) {
 test('humans and the wider robot detour around the table in both directions', () => {
   for (const radius of [.45, .65]) {
     const nav = navigationFor(radius);
-    for (const [a, b] of [[point(0, -3.3), point(0, 4)], [point(-7, 1.6), point(7, 1.6)], [point(-7, -2), point(7, 5)]]) {
+    for (const [a, b] of [[point(-1.56, -3.3), point(0, 4)], [point(-7, 1.6), point(7, 1.6)], [point(-7, -2), point(7, 5)]]) {
       for (const [from, to] of [[a, b], [b, a]]) {
         const path = nav.findPath(from, to);
         assert.ok(path.length > 1, 'a crossing route needs a detour');
@@ -71,7 +71,7 @@ test('every work, snack, dance and toilet destination remains reachable', () => 
     point(7, 6.7), point(5.7, 6.7), point(4.4, 6.7), point(3.1, 6.7), point(-.5, 3.5), point(.5, 4.5)];
   for (const radius of [.45, .65]) {
     const nav = navigationFor(radius);
-    const destinations = radius === .65 ? [point(0, -3.5), point(7, 1), point(0, 5), point(-6, -1)] : humanStations;
+    const destinations = radius === .65 ? [point(vacuumConsole.x, vacuumConsole.z), point(7, 1), point(0, 5), point(-6, -1)] : humanStations;
     for (const from of destinations) for (const to of destinations) {
       const char = actor(point(nav.nearestWalkable(from).x, nav.nearestWalkable(from).z), to);
       walk(nav, char, radius);
@@ -103,7 +103,7 @@ test('crowd pushes cannot tunnel into the table or the nearby stools', () => {
   for (const radius of [.45, .65]) {
     const nav = navigationFor(radius);
     for (const [from, push] of [[point(-7, 1.6), [25, 0]], [point(7, 1.6), [-25, 0]],
-      [point(0, -2), [0, 25]], [point(0, 5), [0, -25]], [point(5, 2.7), [-25, 0]]]) {
+      [point(0, -1.1), [0, 25]], [point(0, 5), [0, -25]], [point(5, 2.7), [-25, 0]]]) {
       const p = from.clone();
       nav.displace(p, ...push);
       assertTravel(from, p, radius);
@@ -155,7 +155,7 @@ test('five characters retain FIFO toilet entry, use and exit while navigating fr
   const nav = createLabNavigation(), finished = [];
   const queue = createToiletQueue({ usePosition: point(9.25, 8.1), entryPosition: point(8, 7.3),
     exitPosition: point(7.2, 7.8), waitPosition: point(7, 6.7), spacing: 1.3 });
-  const chars = [point(0, -3.5), point(-7, -2), point(0, 4), point(-7, 1.6), point(7, -2)]
+  const chars = [point(vacuumConsole.x, vacuumConsole.z), point(-7, -2), point(0, 4), point(-7, 1.6), point(7, -2)]
     .map((p, id) => Object.assign(actor(p, point(0, 4)), { id }));
   chars.forEach(char => queue.request(char));
   for (let frame = 0; frame < 5000 && finished.length < chars.length; frame++) {
