@@ -1,4 +1,7 @@
-// Two rear walls, a cutaway front and physical detailing. All parts are static.
+import { Group } from 'three';
+import { serviceHatch } from './reaperVisit.js';
+
+// Two rear walls, a cutaway front and a sliding service hatch.
 export function createArchitecture(k) {
   const {box,cyl,rod,bolt,screen,pad}=k;
   box('dark',[0,-.26,2],[24.4,.48,20.4]);
@@ -60,13 +63,26 @@ export function createArchitecture(k) {
     pad('pool',[x+Math.sin(rot)*.09,y-.3,z+Math.cos(rot)*.09],[w*1.6,1.5],[0,rot,0]);
   }
   // Left-wall service hatch and lab identity, placed behind the welding area.
-  box('dark',[-11.82,1.8,-3.5],[.18,2.95,2.55]);
-  box('steel',[-11.7,1.8,-3.5],[.09,2.72,2.31]);
-  rod('dark',[-11.59,1.5,-3.2],[-11.59,2.05,-3.2],.05);
+  const {x,y,z}=serviceHatch;
+  const hatch=new Group();
+  hatch.name='welding-service-hatch';
+  hatch.position.set(x,y,z);
+  box('dark',[x-.12,y,z],[.18,2.95,2.55]);
+  box('rubber',[x-.02,y,z],[.025,2.7,2.3]);
+  for (const side of [-1,1]) {
+    box('cyan',[x,y,z+side*1.09],[.025,2.56,.035]);
+    box('edge',[x+.04,y+side*1.4,z],[.13,.09,2.55]);
+  }
+  k.mount(hatch,()=>{
+    box('steel',[x+.04,y,z],[.075,2.72,2.31]);
+    rod('dark',[x+.15,y-.3,z+.3],[x+.15,y+.25,z+.3],.05);
+    for (const dy of [-.3,.25]) rod('dark',[x+.07,y+dy,z+.3],[x+.15,y+dy,z+.3],.04);
+  });
   box('dark',[-11.73,2.55,1],[.14,1.63,2.06]);
   screen(4,[-11.64,2.55,1],[1.9,1.46],[0,Math.PI/2,0]);
   // Contact shadows ground the major objects without extra shadow casters.
   for(const [x,z,w,d] of [[0,1.7,6.3,3.9],[-8.5,-4.6,5.8,4.6],[.4,-5.8,5.7,4.4],[7.2,-5.3,6.6,4.7],[-10.7,5.2,3.3,4.8],[9.3,7.8,4.3,4.5]])pad('shadow',[x,.008,z],[w,d]);
   pad('pool',[.6,.022,-3.9],[4.8,3.4]);pad('pool',[7.2,.023,-3.8],[4.8,3.1]);
   pad('warmPool',[-8.1,.024,-4.25],[4.8,3.3]);
+  return hatch;
 }
