@@ -36,21 +36,22 @@ test('six human pairs have 20 distinct short exchanges each with both speakers i
   assert.equal(scripts.size, 120);
 });
 
-test('each walker has ten short casual thoughts, drawn independently without repeats', () => {
+test('each walker has 30 short casual thoughts, drawn independently without repeats', () => {
   const session = talk();
+  const perWalker = 30;
   const crew = ['onishi', 'guchi', 'kyon', 'zawa'].map(id => actor(id, 0));
   const seen = new Set();
-  for (let round = 0; round < 10; round++) {
+  for (let round = 0; round < perWalker; round++) {
     for (const char of crew) {
       const lines = walkingThoughts[char.userData.name];
-      assert.equal(lines.length, 10);
+      assert.equal(lines.length, perWalker);
       const line = session.walkingLine(char, 3, '移動中');
       assert.ok(lines.includes(line) && line.trim() && line.length <= 16);
       assert.doesNotMatch(line, formalEnding);
       seen.add(line);
     }
   }
-  assert.equal(seen.size, 40);
+  assert.equal(seen.size, perWalker * crew.length);
 });
 
 test('short trips and special actions keep their own messages and leave the deck alone', () => {
