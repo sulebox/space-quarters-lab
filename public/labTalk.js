@@ -1,4 +1,4 @@
-import { dialogues } from './labDialogues.js';
+import { dialogues, walkingThoughts } from './labDialogues.js';
 
 export const nicknames = { onishi: 'おにく', guchi: 'グッチ', kyon: 'きょんきょん', zawa: 'ざぁさん', sq: 'SQ' };
 
@@ -19,18 +19,31 @@ const canStop = ({userData: u}) => u.config.type === 'human' && u.state === 'mov
   && !u.toiletStage && u.actionType !== 'SWIM';
 
 // Draw without replacement. Also avoid a repeat across the deck boundary.
-function draw(pair, random) {
-  if (!pair.deck.length) pair.deck = pair.scenes.slice();
-  let i = Math.floor(random() * pair.deck.length);
-  if (pair.deck[i] === pair.last) i = (i + 1) % pair.deck.length;
-  pair.last = pair.deck.splice(i, 1)[0];
-  return pair.last;
+function makeDraw(items, random) {
+  let deck = [], last;
+  return () => {
+    if (!deck.length) deck = items.slice();
+    let i = Math.floor(random() * deck.length);
+    if (deck[i] === last) i = (i + 1) % deck.length;
+    last = deck.splice(i, 1)[0];
+    return last;
+  };
 }
 
 export function createLabTalk({ canSee, random = Math.random, chance = .55, preview = false }) {
-  const pairs = dialogues.map(d => ({ ...d, deck: [], near: false, ready: 0 }));
+  const pairs = dialogues.map(({ names, scenes }) => ({
+    names, draw: makeDraw(scenes, random), near: false, ready: 0,
+  }));
+  const thoughts = new Map(Object.entries(walkingThoughts).map(([id, lines]) => [id, makeDraw(lines, random)]));
   let featured = preview ? pairs[Math.floor(random() * pairs.length)] : null;
   let now = 0, ready = 0, active = null;
+
+  // Choose once on departure. Keep destination hints on short trips.
+  function walkingLine(char, seconds, fallback) {
+    const draw = thoughts.get(char.userData.name);
+    if (!draw || !canStop(char) || seconds < 2 || random() >= .5) return fallback;
+    return draw();
+  }
 
   function finish() {
     if (!active) return;
@@ -77,7 +90,7 @@ export function createLabTalk({ canSee, random = Math.random, chance = .55, prev
       if (gap < 1.15 || busy || active || now < ready || now < pair.ready) continue;
       if (!featured && random() >= chance) continue;
       featured = null;
-      const scene = draw(pair, random);
+      const scene = pair.draw();
       const actors = scene.first === a.userData.name ? [a, b] : [b, a];
       for (const c of actors) c.userData.state = 'talking';
       active = { pair, actors, scene, index: 0, left: .2 };
@@ -88,6 +101,7 @@ export function createLabTalk({ canSee, random = Math.random, chance = .55, prev
 
   return {
     update,
+    walkingLine,
     interrupt() { featured = null; finish(); },
     get previewPair() { return featured?.names; },
   };
