@@ -27,6 +27,10 @@ export const LAB_BOUNDS = Object.freeze({
 
 // Stand at the control panel, to the right of the moving cover.
 export const vacuumConsole = { x: 2.70, z: -3.23 };
+// The open corner between the CAD desk and the front edge of the slab.
+export const rocketPad = { x: -9.65, z: 9.72, radius: 1.82, deck: .22 };
+export const rocketButton = { x: rocketPad.x + 2.04, y: 1.99, z: rocketPad.z + .39, stroke: .09 };
+export const rocketStand = { x: rocketPad.x + 2.87, z: rocketPad.z };
 export const weldingStation = {
   workpiece: { x: -8.65, z: -4.3 },
   approach: { x: -8.65, z: -2.85 },
@@ -35,6 +39,9 @@ export const weldingStation = {
 // Additional solids in the reviewed lab layout. Near the door and the narrow
 // end of the bowl, allow six centimetres more clearance for the approach.
 const furnishings = [
+  [rocketPad.x-rocketPad.radius, rocketPad.x+rocketPad.radius,
+    rocketPad.z-rocketPad.radius, rocketPad.z+rocketPad.radius],
+  [rocketButton.x-.29, rocketButton.x+.29, rocketButton.z-.37, rocketButton.z+.37],
   [-11.8, -10.12, 3.48, 6.88],                  // CAD desk
   [cadChair.x-.39, cadChair.x+.5, cadChair.z-.39, cadChair.z+.39],
   [-11.2, -6.52, -7.8, -3.375], [-6.5, -5.65, -6.51, -4.42], // welding bay
