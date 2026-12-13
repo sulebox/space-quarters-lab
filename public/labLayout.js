@@ -25,6 +25,8 @@ export const LAB_BOUNDS = Object.freeze({
   xMin: -11.5, xMax: 11.5, zMin: -7.5, zMax: 12,
 });
 
+// Stand at the control panel, to the right of the moving cover.
+export const vacuumConsole = { x: 2.70, z: -3.23 };
 export const weldingStation = {
   workpiece: { x: -8.65, z: -4.3 },
   approach: { x: -8.65, z: -2.85 },
@@ -38,6 +40,7 @@ const furnishings = [
   [-11.2, -6.52, -7.8, -3.375], [-6.5, -5.65, -6.51, -4.42], // welding bay
   [-5.01, -2.73, -7.75, -6.64],                 // storage rack
   [-1.70, 3.34, -7.85, -4.10],                  // vacuum, pump and console
+  [-.76, 1.95, -4.15, -1.98],                   // swept volume of cover and handle
   [4.70, 10.02, -7.7, -4.17], [5.38, 8.72, -4.55, -3.37], // X-ray / rollers
   [4.92, 8.02, 9.40, 10.84], [-3.62, -1.45, 10.15, 11.20], // cabinet and crates
   [-7.42, -6.3, 7.19, 8.24], [-4.36, -4.12, 7.82, 8.06], // gym weights/bottle
