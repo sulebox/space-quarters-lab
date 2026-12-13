@@ -3,8 +3,8 @@ import { xrayScreen } from './xrayStation.js';
 
 // Equipment keeps its established work-point zoning; no character data is used
 // or altered here. Broad silhouettes come first, small details share batches.
-export function createEquipment(k) {
-  createWelding(k); createVacuum(k); createXray(k); createCad(k);
+export function createEquipment(k, moving) {
+  createWelding(k); createVacuum(k, moving.door); createXray(k, moving.tray); createCad(k);
 }
 
 function createWelding(k) {
@@ -31,17 +31,11 @@ function createWelding(k) {
   rod('steel',[-10.98,3.18,-6.25],[-6.05,3.18,-6.25],.035);
   box('curtain',[-11.02,1.55,-4.65],[.055,2.6,2.75]);
   for(let z=-5.9;z<-3.3;z+=.4)rod('dark',[-11.03,.24,z],[-11.03,2.91,z],.018);
-  // Two articulated welding fixtures; cylindrical elbows and an actual tool.
-  function arm(x,z,flip){
+  // Shoulder mounts for the moving welding arms.
+  for(const [x,z] of [[-9.8,-4.85],[-7.2,-4.93]]){
     cyl('dark',[x,1.32,z],.31,.22);
     cyl('ochre',[x,1.49,z],.24,.18);
-    const a=[x,1.62,z],b=[x+flip*.14,2.4,z-.08],c=[x+flip*.97,2.29,z+.24],d=[x+flip*1.26,1.66,z+.42];
-    rod('ochre',a,b,.135);rod('ochre',b,c,.115);rod('edge',c,d,.073);
-    for(const p of [a,b,c]){cyl('dark',p,.18,.26,[Math.PI/2,0,0]);bolt([p[0],p[1],p[2]+.16]);}
-    rod('dark',d,[d[0]+flip*.09,1.43,d[2]],.045);
-    hose('rubber',[[x-.17,1.35,z], [x-.22,2.2,z-.08],[b[0],2.57,b[2]],[c[0],2.46,c[2]],d],.028);
   }
-  arm(-9.8,-4.85,1);arm(-7.2,-4.93,-1);
   box('red',[-6.08,.65,-5],[.75,1.25,.8],[0,0,0],true);
   box('dark',[-6.08,1.35,-5],[.8,.13,.84]);
   consolePanel(-6.08,1.12,-4.55,3,.55,.49);
@@ -62,7 +56,7 @@ function createWelding(k) {
   for(let i=0;i<4;i++)bolt([-7.43+i*.12,1.35,-3.85],[0,0,0]);
 }
 
-function createVacuum(k) {
+function createVacuum(k, door) {
   const {box,cyl,ring,rod,hose,bolt,consolePanel}=k;
   // The flange faces +Z, toward the camera and the original VACUUM work point.
   const x=.35,z=-6.25,y=1.86;
@@ -80,18 +74,25 @@ function createVacuum(k) {
   }
   cyl('steel',[x,y,-4.69],1.35,.26,[Math.PI/2,0,0],true);
   cyl('dark',[x,y,-4.532],1.105,.035,[Math.PI/2,0,0],true);
-  cyl('edge',[x,y,-4.507],.91,.024,[Math.PI/2,0,0],true);
-  cyl('rubber',[x,y,-4.489],.785,.014,[Math.PI/2,0,0],true);
-  ring('steel',[x,y,-4.485],.925);ring('edge',[x,y,-4.47],.74);
-  // Interior rim grooves, asymmetric hinge and handle make the door readable.
-  ring('edge',[x,y,-4.463],.66);
+  // A recessed port with a sample stage behind the swing cover.
+  ring('steel',[x,y,-4.485],.925);
+  box('edge',[x,1.48,-4.46],[1.19,.045,.12]);
+  cyl('steel',[x,1.66,-4.46],.14,.66,[0,0,Math.PI/2],true);
+  k.mount(door, () => {
+    cyl('edge',[x,y,-4.245],1.017,.14,[Math.PI/2,0,0],true);
+    cyl('rubber',[x,y,-4.16],.785,.027,[Math.PI/2,0,0],true);
+    ring('steel',[x,y,-4.17],.925);
+    ring('edge',[x,y,-4.13],.74);
+    ring('edge',[x,y,-4.11],.66);
+    box('edge',[x+1.12,y,-4.24],[.4,.48,.13]);
+    rod('steel',[x-.91,y-.28,-3.93],[x-.91,y+.3,-3.93],.042);
+    for(const yy of [y-.28,y+.3])rod('dark',[x-.91,yy,-3.93],[x-.91,yy,-4.18],.038);
+  });
   for(let i=0;i<12;i++){
     const a=i/12*Math.PI*2;bolt([x+Math.cos(a)*1.19,y+Math.sin(a)*1.19,-4.535]);
   }
-  box('dark',[x+1.2,y,-4.62],[.3,.85,.43]);
-  cyl('steel',[x+1.31,y,-4.56],.075,.8);
-  rod('steel',[x-.91,y-.28,-4.27],[x-.91,y+.3,-4.27],.042);
-  for(const yy of [y-.28,y+.3])rod('dark',[x-.91,yy,-4.27],[x-.91,yy,-4.51],.038);
+  box('dark',[x+1.2,y,-4.47],[.3,.85,.60]);
+  cyl('steel',[x+1.31,y,-4.24],.075,.8);
   box('dark',[x,3.087,-6.28],[.66,.09,1.48]);
   box('panel',[x,3.15,-6.28],[.51,.075,1.29]);
   cyl('amber',[x,3.22,-5.98],.08,.06);
@@ -113,7 +114,7 @@ function createVacuum(k) {
   for(let i=0;i<5;i++)box('steel',[2.2+i*.13,1.14,-4.48],[.07,.014,.07]);
 }
 
-function createXray(k){
+function createXray(k, tray){
   const {box,cyl,ring,rod,bolt,screen,consolePanel}=k;
   box('dark',[7.33,.18,-5.89],[4.65,.28,3.42],[0,0,0],true);
   box('panel',[7.15,1.87,-6.17],[3.55,3.42,2.47],[0,0,0],true);
@@ -132,7 +133,12 @@ function createXray(k){
   box('dark',[7.05,1.19,-3.95],[3.05,.06,1.02]);
   for(let i=0;i<12;i++)cyl('steel',[5.63+i*.255,1.22,-3.95],.062,.94,[Math.PI/2,0,0]);
   for(const x of [5.63,8.43])for(const z of [-4.35,-3.57])box('dark',[x,.56,z],[.1,1.08,.1]);
-  box('edge',[6.42,1.33,-3.95],[.64,.12,.48]);ring('steel',[6.42,1.45,-3.95],.19,[-Math.PI/2,0,0]);
+  k.mount(tray, () => {
+    box('edge',[6.05,1.344,-3.95],[.64,.12,.48]);
+    cyl('dark',[6.05,1.444,-3.95],.222,.08);
+    ring('steel',[6.05,1.496,-3.95],.19,[-Math.PI/2,0,0]);
+    for(const dx of [-.26,.26])for(const dz of [-.18,.18])bolt([6.05+dx,1.423,-3.95+dz],[0,0,0]);
+  });
   box('dark',[9.6,.84,-5.6],[.75,1.65,.72]);consolePanel(9.6,1.72,-5.52,1,.69,.61);
   for(let y=.35;y<1.1;y+=.13)box('edge',[9.6,y,-5.225],[.54,.042,.014]);
   cyl('dark',[8.5,3.87,-5.72],.095,.4);
