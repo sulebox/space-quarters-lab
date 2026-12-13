@@ -2,7 +2,8 @@ import { clamp, smooth } from './labCycles.js';
 import { deltaAngle } from './labMotion.js';
 
 // A few ravens slip in through the welding-side service hatch, circle the lab
-// for a while and leave the same way. Everyone they pass close to reacts once.
+// for a while and leave the same way. Anyone they pass close to reacts; once a
+// bird has flown off for a while, the next close pass startles them again.
 
 // The welding curtain covers the hatch's rear half, so use the open front part.
 export const ravenDoor = {
@@ -19,9 +20,8 @@ export const ravenLines = {
     'うわ、カラス入ってきた！いらっしゃ〜い',
     'カラスやん！一緒に乾杯しよか！',
     'お、黒スーツの新入社員や〜！',
-    'うわっカラス！ノリええやん〜',
-    'カラスもパーティー来たんか！',
     'え、カラス？今日なんの日や！',
+    'カラスもパーティー来たんか！',
   ],
   guchi: [
     'うわ、カラス入ってきた！おやつ隠そ',
@@ -47,11 +47,30 @@ export const ravenLines = {
   sq: [
     '飛行物体ヲ検知…ブイン',
     'カラス 一羽 カウント…ブイン',
+    '鳥類ノ侵入ヲ確認…ブイン',
+    '羽バタキ周波数 計測中…ブイン',
+    'カラス ト 並走中…ブイン',
   ],
 };
 
 const gap = (a,b) => Math.hypot(a.x-b.x, a.z-b.z);
 const reactSeconds = 3.4;
+// After a reaction, a bird has to fly off and some time has to pass before
+// the same person is startled again.
+const rearmDistance = 3.4, rearmSeconds = 9;
+
+// Shuffle each person's lines and deal them out; reshuffle when they run out,
+// never starting a new round with the line that was just used.
+function makeDeck(items, random) {
+  let deck = [], last;
+  return () => {
+    if (!deck.length) deck = items.slice();
+    let i = Math.floor(random()*deck.length);
+    if (deck[i] === last && deck.length > 1) i = (i+1) % deck.length;
+    last = deck.splice(i,1)[0];
+    return last;
+  };
+}
 
 // Anyone whose bubble is free and who could plausibly look up.
 function canReact(c) {
@@ -66,7 +85,8 @@ export function createRavenVisit({ random=Math.random, preview=false, count, onT
   const s = { phase:'away', open:0, birds:[] };
   for (let i=0;i<total;i++) s.birds.push({ id:i, phase:'hidden', fade:0, x:ravenDoor.inside.x,
     y:ravenDoor.inside.y, z:ravenDoor.inside.z, yaw:Math.PI/2, pitch:0, bank:0, flap:1, speed:0 });
-  const reacted = new Set(), reactions = new Map(), buzzed = new Map();
+  const reactions = new Map(), buzzed = new Map(), startled = new Map();
+  const decks = new Map(Object.entries(ravenLines).map(([name, lines]) => [name, makeDeck(lines, random)]));
   let elapsed=0, wait=preview ? 1 : 40+random()*25, stay=0, cooldown=0, clock=0;
 
   const pick = items => items[Math.floor(random()*items.length)];
@@ -96,7 +116,7 @@ export function createRavenVisit({ random=Math.random, preview=false, count, onT
       Object.assign(b, { phase:'queued', delay:.55+i*.75, fade:0, ...ravenDoor.inside,
         yaw:Math.PI/2, pitch:0, bank:0, flap:1, speed:0, glide:1+random()*2 });
     });
-    reacted.clear();
+    startled.clear();
     buzzed.clear();
     stay = preview ? 24 : 22+random()*10;
     s.phase='visit';
@@ -180,13 +200,19 @@ export function createRavenVisit({ random=Math.random, preview=false, count, onT
         reactions.delete(c);
       }
     }
+    // Re-arm anyone the birds have left alone for a while.
+    for (const [c, mark] of startled) {
+      const near = s.birds.some(b => aloft(b) && gap(b, c.position) < rearmDistance);
+      if (near) mark.clear = clock;
+      if (!reactions.has(c) && clock-mark.at > rearmSeconds && clock-mark.clear > 1.5) startled.delete(c);
+    }
     if (cooldown > 0) return;
     for (const c of chars) {
-      if (reacted.has(c) || !canReact(c)) continue;
+      if (startled.has(c) || reactions.has(c) || !canReact(c)) continue;
       const bird = s.birds.find(b => aloft(b) && gap(b, c.position) < 2.1);
       if (!bird) continue;
-      const line = pick(ravenLines[c.userData.name]);
-      reacted.add(c);
+      const line = decks.get(c.userData.name)();
+      startled.set(c, { at:clock, clear:clock });
       reactions.set(c, { line, previous:c.userData.bubble?.textContent ?? '', left:reactSeconds, x:bird.x, z:bird.z });
       onThought(c, line);
       cooldown = .9;

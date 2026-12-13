@@ -51,23 +51,33 @@ test('ravens come in through the hatch, stay inside the lab and all leave again'
   }
 });
 
-test('everyone reacts once per visit in their own words, then gets their bubble back', () => {
-  const chars=crew(), said=new Map();
-  const visit=createRavenVisit({ random:seeded(42), preview:true, onThought:(c,line)=>{
-    onThought(c,line);
-    if (line!=='歩くよ') said.set(c.userData.name,[...(said.get(c.userData.name) ?? []),line]);
-  }});
-  run(visit,chars,(s,t)=>t>5 && s.phase==='away');
-  run(visit,chars,(s,t)=>t>4);
-  assert.ok(said.size>=4, `only ${[...said.keys()]} reacted`);
-  for (const [name,lines] of said) {
-    assert.equal(lines.length,1,name);
-    assert.ok(ravenLines[name].includes(lines[0]));
+test('people react again once a bird has flown off and come back, in their own words', () => {
+  let repeated=0;
+  for (const seed of [42,43,44,45,46,47]) {
+    const chars=crew(), said=new Map();
+    const visit=createRavenVisit({ random:seeded(seed), preview:true, onThought:(c,line)=>{
+      onThought(c,line);
+      if (line!=='歩くよ') said.set(c.userData.name,[...(said.get(c.userData.name) ?? []),{line,t:clock}]);
+    }});
+    let clock=0;
+    run(visit,chars,(s,t)=>{ clock=t; return t>5 && s.phase==='away'; });
+    run(visit,chars,(s,t)=>t>4);
+    assert.ok(said.size>=4, `only ${[...said.keys()]} reacted`);
+    for (const [name,lines] of said) {
+      for (const {line} of lines) assert.ok(ravenLines[name].includes(line));
+      // Never startled twice in a row by the same pass.
+      for (let i=1;i<lines.length;i++) assert.ok(lines[i].t-lines[i-1].t>9, name);
+      // The whole set is used before any line comes round again.
+      const first=lines.slice(0,ravenLines[name].length).map(l=>l.line);
+      assert.equal(new Set(first).size,first.length,name);
+      if (lines.length>1) repeated++;
+    }
+    for (const c of chars) {
+      assert.equal(c.userData.bubble.textContent,'歩くよ');
+      assert.equal(c.userData.gaze,undefined);
+    }
   }
-  for (const c of chars) {
-    assert.equal(c.userData.bubble.textContent,'歩くよ');
-    assert.equal(c.userData.gaze,undefined);
-  }
+  assert.ok(repeated>0, 'nobody was startled a second time');
 });
 
 test('busy people keep their bubble: chat replies, pair talks, rockets, the toilet', () => {
@@ -83,9 +93,10 @@ test('busy people keep their bubble: chat replies, pair talks, rockets, the toil
   run(visit,chars,(s,t)=>t>5 && s.phase==='away');
 });
 
-test('each person has a short line set that fits the one-line bubble', () => {
+test('each person has five lines that fit the one-line bubble', () => {
   for (const name of ['onishi','guchi','zawa','kyon','sq']) {
-    assert.ok(ravenLines[name].length>=2, name);
+    assert.equal(ravenLines[name].length,5, name);
+    assert.equal(new Set(ravenLines[name]).size,5, name);
     for (const line of ravenLines[name]) assert.ok([...line].length<=22, line);
   }
   // おにく is the only one who talks in Kansai dialect.
