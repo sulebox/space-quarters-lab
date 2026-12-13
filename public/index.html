@@ -96,7 +96,7 @@
     import { createLabNavigation } from './labNavigation.js';
     import { createPose } from './characterPose.js';
     import { durations, smooth } from './labCycles.js';
-    import { chairPosition, gait, nextSpeed, sitSeconds, turn } from './labMotion.js';
+    import { chairPosition, deltaAngle, gait, planPassing, sitSeconds, turn, walkSpeed } from './labMotion.js';
     import { weldingStation, vacuumConsole, ROBOT_OBSTACLES } from './labLayout.js';
 
     // ---- Setup ----
@@ -357,7 +357,7 @@
       updateBubble(char, action.msg);
     }
 
-    function setAction(char, name, fade=.24) {
+    function setAction(char, name, fade=.16) {
         if (!char.userData.mixer || !char.userData.animations) return;
         const current = char.userData.currentAction;
         const action = char.userData.animations[name];
@@ -412,7 +412,7 @@
             animations: animations,
             currentAction: null,
             lastAction: null,
-            speed: 0, distance: 0
+            distance: 0
         };
         
         group.position.copy(getRandomLabPos(navigationFor(group)));
@@ -437,8 +437,18 @@
 
     const clock = new THREE.Clock();
     
-    const separation = new THREE.Vector3();
-    const push = new THREE.Vector3();
+    function stationYaw(ud) {
+      const { x, z } = ud.targetPos;
+      const face = (tx,tz) => Math.atan2(tx-x,tz-z);
+      switch (ud.actionType) {
+        case 'DRAWING': return typingPose[ud.name].yaw;
+        case 'WELD': return face(weldingStation.workpiece.x,weldingStation.workpiece.z)-Math.PI/2;
+        case 'XRAY': return face(xrayScreen.x,xrayScreen.z);
+        case 'VACUUM': return face(.35,-4.24);
+        case 'SNACK': return face(-.65,1.5);
+        case 'COFFEE': return face(1.31,1.5);
+      }
+    }
 
     function animate() {
       requestAnimationFrame(animate);
@@ -449,48 +459,14 @@
 
       toilet.update();
 
-      // 衝突回避
       const charArray = Object.values(chars);
-      for (let i = 0; i < charArray.length; i++) {
-          const char = charArray[i];
-          const ud = char.userData;
-          if (ud.state.startsWith('move')) {
-              ud.beforeX = char.position.x; ud.beforeZ = char.position.z;
-              separation.set(0, 0, 0);
-              let count = 0;
-              for (let j = 0; j < charArray.length; j++) {
-                  if (i === j) continue;
-                  const other = charArray[j];
-                  const dist = char.position.distanceTo(other.position);
-                  const minDist = 0.8; 
-                  if (dist < minDist) {
-                      // Coincident positions must not produce NaN or an unbounded push.
-                      if (dist > .0001) push.subVectors(char.position, other.position).normalize();
-                      else push.set(i < j ? -1 : 1, 0, 0);
-                      push.divideScalar(Math.max(dist, 0.2));
-                      separation.add(push);
-                      count++;
-                  }
-              }
-              if (count > 0) {
-                  separation.y = 0;
-                  separation.divideScalar(count).clampLength(0, 1).multiplyScalar(dt);
-                  navigationFor(char).displace(char.position, separation.x, separation.z);
-              }
-          }
-          
-      }
-
-      charArray.forEach(char => {
+      const steering = planPassing(charArray, navigationFor);
+      charArray.forEach((char, i) => {
         const ud = char.userData;
         ud.distance = 0;
-        if (!ud.state.startsWith('move')) ud.speed = 0;
-        
+
         if (ud.config.type === 'robot' && char.children[0]) {
           char.children[0].position.y = 1.45 + Math.sin(time * 3) * 0.1;
-          if (ud.state.startsWith('move')) {
-               turn(char, Math.atan2(ud.targetPos.x-char.position.x, ud.targetPos.z-char.position.z), dt, 4);
-          }
         }
 
         // 状態ロジック
@@ -504,17 +480,23 @@
               }
           }
 
-          const remaining = Math.hypot(ud.targetPos.x-char.position.x,ud.targetPos.z-char.position.z);
-          ud.speed = nextSpeed(ud.speed,remaining,dt);
-          const movement = navigationFor(char).step(char, dt * ud.speed);
-          ud.distance = Math.hypot(char.position.x-ud.beforeX,char.position.z-ud.beforeZ);
+          const { x, z } = char.position;
+          const movement = navigationFor(char).step(char, dt * walkSpeed, steering[i]);
+          ud.distance = Math.hypot(char.position.x-x,char.position.z-z);
           if (movement.blocked) {
             pickNextAction(char);
-          } else if (!movement.arrived) {
-            if (ud.config.type === 'human' && Math.hypot(movement.dx, movement.dz) > .0001) {
-                turn(char, Math.atan2(movement.dx,movement.dz), dt, 11);
-            }
-          } else {
+            return;
+          }
+          // Start facing the station during the last stride. Only the final
+          // step is clipped to the target, never the walking cadence.
+          if (ud.distance > .0001) {
+            let yaw = Math.atan2(movement.dx,movement.dz);
+            const remaining = Math.hypot(ud.targetPos.x-char.position.x,ud.targetPos.z-char.position.z);
+            const facing = remaining < .42 ? stationYaw(ud) : undefined;
+            if (facing !== undefined) yaw += deltaAngle(yaw,facing)*smooth(.42,0,remaining);
+            turn(char,yaw,dt,ud.config.type === 'robot' ? 5 : 12);
+          }
+          if (movement.arrived) {
             // 到着時
             if (ud.state === 'move') {
                 
@@ -539,10 +521,10 @@
                             setAction(char, 'typing', sitSeconds);
                         }
                         else if (ud.actionType === 'WELD') {
-                            setAction(char, 'weld', .42);
+                            setAction(char, 'weld', .19);
                         }
                         else if (ud.actionType === 'XRAY') {
-                            setAction(char, 'xsen', .35);
+                            setAction(char, 'xsen', .19);
                         }
                         // ★追加: 筋トレアクション
                         else if (ud.actionType === 'WORKOUT') {
@@ -583,23 +565,14 @@
           ud.timer += dt;
           const task = ud.actionType;
           const duration = durations[task] ?? (task === 'SNACK' ? 1.5 : 5);
+          const facing = stationYaw(ud);
+          if (facing !== undefined) turn(char,facing,dt,12);
           if (task === 'DRAWING') {
-            turn(char,typingPose[ud.name].yaw,dt,10);
             char.position.copy(chairPosition(ud.targetPos,ud.name,ud.timer/sitSeconds));
             if (ud.standWhenReady && ud.timer >= sitSeconds) {
               ud.standWhenReady = false;
               standUp(char,true);
             }
-          } else if (task === 'WELD') {
-            const part = weldingStation.workpiece;
-            turn(char,Math.atan2(part.x-char.position.x,part.z-char.position.z)-Math.PI/2,dt);
-          } else if (task === 'XRAY') {
-            turn(char,Math.atan2(xrayScreen.x-char.position.x,xrayScreen.z-char.position.z),dt);
-          } else if (task === 'VACUUM') {
-            turn(char,Math.atan2(.35-char.position.x,-4.24-char.position.z),dt);
-          } else if (task === 'SNACK' || task === 'COFFEE') {
-            const snackX = task === 'COFFEE' ? 1.31 : -.65;
-            turn(char,Math.atan2(snackX-char.position.x,1.5-char.position.z),dt);
           } else if (task === 'WORKOUT') {
             char.position.y = -1.46*smooth(0,.65,ud.timer)*smooth(5,4.35,ud.timer);
             if (ud.timer > 4.35) setAction(char,'idle',.65);

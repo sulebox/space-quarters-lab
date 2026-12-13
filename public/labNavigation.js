@@ -126,18 +126,14 @@ export function createLabNavigation({ radius = .45, obstacles = LAB_OBSTACLES, b
     sweep(position, 0, remainingZ);
   }
 
-  function step(char, budget) {
+  function routeFor(char) {
     const position = char.position, target = char.userData.targetPos;
-    const result = { arrived: false, blocked: false, dx: 0, dz: 0 };
-    if (!finite(target) || !Number.isFinite(budget) || budget < 0 || !constrain(position)) {
-      result.blocked = true;
-      return result;
-    }
+    if (!finite(target) || !constrain(position)) return null;
     let route = routes.get(char);
     const next = route?.points[route.index];
     if (!route || route.x !== target.x || route.z !== target.z || !next || !isSegmentClear(position, next)) {
       const points = findPath(position, target);
-      if (!points) { routes.delete(char); result.blocked = true; return result; }
+      if (!points) { routes.delete(char); return null; }
       route = { x: target.x, z: target.z, points, index: 0 };
       routes.set(char, route);
     }
@@ -146,12 +142,41 @@ export function createLabNavigation({ radius = .45, obstacles = LAB_OBSTACLES, b
     for (let i = route.points.length - 1; i > route.index; i--) {
       if (isSegmentClear(position, route.points[i])) { route.index = i; break; }
     }
+    return route;
+  }
+
+  // Predict the next leg, not a straight line through a table to the final goal.
+  function nextWaypoint(char) {
+    const route = routeFor(char);
+    return route?.points[route.index];
+  }
+
+  function step(char, budget, steering = 0) {
+    const position = char.position;
+    const result = { arrived: false, blocked: false, dx: 0, dz: 0 };
+    const route = Number.isFinite(budget) && budget >= 0 && routeFor(char);
+    if (!route) { result.blocked = true; return result; }
     while (route.index < route.points.length) {
       const point = route.points[route.index], length = distance(position, point);
       if (length > budget) {
         if (budget > 0) {
           result.dx = (point.x - position.x) * budget / length;
           result.dz = (point.z - position.z) * budget / length;
+          // Rotate the stride without shortening it. Keep both the step and the
+          // way back to the route clear, even at a blind corner or a doorway.
+          if (steering && Number.isFinite(steering)) {
+            const angle = steering * Math.min(1, (length - budget) / radius);
+            for (let a = angle; Math.abs(a) > .001; a *= .5) {
+              const sin = Math.sin(a), cos = Math.cos(a);
+              const dx = result.dx * cos - result.dz * sin;
+              const dz = result.dx * sin + result.dz * cos;
+              const end = { x:position.x + dx, z:position.z + dz };
+              if (isSegmentClear(position, end) && isSegmentClear(end, point)) {
+                result.dx = dx; result.dz = dz;
+                break;
+              }
+            }
+          }
           position.x += result.dx; position.z += result.dz;
         }
         break;
@@ -165,5 +190,5 @@ export function createLabNavigation({ radius = .45, obstacles = LAB_OBSTACLES, b
     return result;
   }
 
-  return { isWalkable, isSegmentClear, nearestWalkable, constrain, findPath, displace, step };
+  return { radius, isWalkable, isSegmentClear, nearestWalkable, constrain, findPath, displace, nextWaypoint, step };
 }

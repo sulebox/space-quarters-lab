@@ -19,10 +19,80 @@ export const deltaAngle = (from,to) => Math.atan2(Math.sin(to-from),Math.cos(to-
 export function turn(char,to,dt,rate=9) {
   char.rotation.y += deltaAngle(char.rotation.y,to)*(1-Math.exp(-rate*dt));
 }
-export function nextSpeed(speed, distance, dt) {
-  const target = 1.83 * (.23 + .77*smooth(.01,.82,distance));
-  return speed + clamp(target-speed,-5.2*dt,4.5*dt);
+
+export const walkSpeed = 1.83;
+const lookAhead = 1.4;
+const passingSides = new WeakMap();
+
+function roomBeside(nav, point, heading, distance) {
+  const k = distance / walkSpeed;
+  return nav.isSegmentClear(point, { x: point.x - heading.vz*k, z: point.z + heading.vx*k });
 }
+
+// In relative motion, steer along the tangent to the combined footprints.
+// Both walkers see the same signed cross product, so a head-on pair chooses
+// compatible sides even if the character array is in a different order.
+function passingAngle(self, other) {
+  const x = other.x - self.x, z = other.z - self.z;
+  const vx = self.vx - other.vx, vz = self.vz - other.vz;
+  const clearance = self.nav.radius + other.nav.radius;
+  const distance = Math.hypot(x,z);
+  // Two people can leave a corner side by side on nearly parallel paths.
+  // Spread out laterally without pushing the person in front down the aisle.
+  if (distance < clearance && self.vx*other.vx + self.vz*other.vz > .7*walkSpeed**2) {
+    const side = Math.sign(self.vx*z - self.vz*x) || (self.char.userData.name < other.char.userData.name ? 1 : -1);
+    return -side * .58 * smooth(clearance, .2, distance);
+  }
+  const speed = Math.hypot(vx, vz);
+  if (speed < .001) return 0;
+  const ahead = (x*vx + z*vz) / speed;
+  const time = ahead / speed;
+  if (time <= 0 || time >= lookAhead) return 0;
+  const side = (vx*z - vz*x) / speed;
+  if (Math.abs(side) >= clearance) return 0;
+
+  // Keep the chosen side through a corner. When the other person is working,
+  // check for a wall or desk on the intended side before starting the pass.
+  const moving = other.vx || other.vz;
+  let direction = self.sides.get(other.char);
+  if (!direction) {
+    direction = side < 0 ? 1 : -1;
+    if (!moving && !roomBeside(self.nav, other, self, direction*clearance)
+        && roomBeside(self.nav, other, self, -direction*clearance)) direction *= -1;
+    self.sides.set(other.char, direction);
+  }
+  const tangent = Math.asin(Math.min(1, clearance / distance));
+  let angle = tangent + direction*Math.atan2(side, ahead);
+  // Take the other half of the detour if a wall prevents them stepping aside.
+  if (moving && !roomBeside(other.nav, other, other, direction*clearance/2)) angle *= 2;
+  return direction * Math.min(.92, angle) * smooth(lookAhead,.93,time);
+}
+
+// Sample every heading before advancing anyone. Only turn for the most
+// pressing conflict so a crowd can't add up to a backwards step.
+export function planPassing(chars, navigationFor) {
+  const plans = chars.map(char => {
+    const {x,z} = char.position;
+    const nav = navigationFor(char);
+    const goal = char.userData.state.startsWith('move') && nav.nextWaypoint(char);
+    const dx = goal ? goal.x-x : 0, dz = goal ? goal.z-z : 0;
+    const length = Math.hypot(dx,dz);
+    const scale = length > 0 ? walkSpeed / length : 0;
+    if (!passingSides.has(char)) passingSides.set(char, new WeakMap());
+    return {char, nav, x, z, vx:dx*scale, vz:dz*scale, sides:passingSides.get(char)};
+  });
+  return plans.map(self => {
+    let angle = 0;
+    for (const other of plans) {
+      if (self === other) continue;
+      const a = self.vx || self.vz ? passingAngle(self, other) : 0;
+      if (!a) self.sides.delete(other.char);
+      if (Math.abs(a) > Math.abs(angle)) angle = a;
+    }
+    return angle;
+  });
+}
+
 export const sitSeconds=.94;
 export function chairPosition(approach, name, progress) {
   const across = smooth(0,.9,progress), down = smooth(.22,1,progress);
