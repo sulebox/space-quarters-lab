@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createRocketFlight, liftOff, touchdown, rocketDuration, rocketLine, rocketPose } from '../public/rocketFlight.js';
+import { createRocketFlight, liftOff, touchdown, rocketDuration, rocketOperatorDuration, rocketLine, rocketPose } from '../public/rocketFlight.js';
 import { rocketPad, rocketStand, rocketButton, vacuumConsole, weldingStation } from '../public/labLayout.js';
 import { createLabNavigation } from '../public/labNavigation.js';
 import { createLabTalk } from '../public/labTalk.js';
@@ -32,13 +32,13 @@ test('the walk to the pad keeps the launch line even if a colleague passes', () 
 });
 
 test('countdown advances one beat per second before the button launches the ship', () => {
-  assert.deepEqual([3,2,1,0].map(n => rocketLine(liftOff-n)), ['３','３、２','３、２、１','いっけー！']);
+  assert.deepEqual([3,2,1,0].map(n => rocketLine(liftOff-n)), ['３','３、２','３、２、１','']);
   assert.equal(rocketPose(liftOff-1).press, 0);
   assert.equal(rocketPose(liftOff).press, 1);
   assert.equal(rocketPose(liftOff).height, 0);
-  assert.equal(rocketLine(liftOff+4), '');
-  assert.equal(rocketLine(touchdown-1), '戻ってきた！');
-  assert.equal(rocketLine(touchdown), 'おかえり！');
+  for (const t of [liftOff+.5, rocketOperatorDuration, touchdown-1, touchdown, rocketDuration]) {
+    assert.equal(rocketLine(t), '');
+  }
 });
 
 test('one ascent, one braking descent and exact contact on the starting pad', () => {
@@ -70,12 +70,19 @@ test('one operator reserves the pad and a question before launch cancels the cou
   assert.equal(flight.available([operator]), true);
 });
 
-test('an airborne ship lands on its own and cannot be relaunched during cooldown', () => {
+test('the operator walks away after a short look up and the pad stays reserved through return and cooldown', () => {
   const flight = createRocketFlight(), operator = human('kyon','ROCKET',0);
   Object.assign(operator.userData, {state:'action',timer:liftOff});
   assert.equal(flight.update(.1,[operator]), liftOff);
   assert.equal(flight.available([]), false);
-  const landed = flight.update(touchdown-liftOff, []);
+  const watch = rocketOperatorDuration - liftOff;
+  assert.ok(watch >= 2 && watch <= 4);
+  Object.assign(operator.userData, {state:'move', actionType:'COFFEE', timer:0});
+  const departure = flight.update(watch, [operator]);
+  assert.equal(departure, rocketOperatorDuration);
+  assert.ok(rocketPose(departure).height > 10);
+  assert.equal(flight.available([operator]), false);
+  const landed = flight.update(touchdown-departure, [operator]);
   assert.equal(landed, touchdown);
   assert.deepEqual(rocketPose(landed), rocketPose(0));
   assert.equal(flight.update(rocketDuration-touchdown, []), null);
