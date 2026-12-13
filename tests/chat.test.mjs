@@ -53,6 +53,8 @@ test('all five voices share the dated facts and distinguish the demo from the IS
     const text = systemInstruction.parts[0].text;
     const role = text.split('\n')[0];
     assert.ok(role.includes(voice));
+    assert.match(text, /タメ口/);
+    assert.doesNotMatch(role, /丁寧語|ですね/);
     if (responder !== 'onishi') assert.doesNotMatch(role, /関西弁/);
     assert.ok(!text.includes(message));
     assert.match(text, /Tree.*Ant.*Spider/s);
