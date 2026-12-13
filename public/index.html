@@ -90,14 +90,14 @@
     import { createLabEnvironment } from './environment.js';
     import { cadChair, typingPose } from './cadStation.js';
     import { xrayScreen, xrayApproach, prepareInPlaceClip } from './xrayStation.js';
-    import { createToiletQueue } from './toiletQueue.js';
+    import { createToiletQueue, restroom } from './toiletQueue.js';
     import { createLabCameraControls, createBubbleProjector } from './labCamera.js';
     import { loadCharacterQueue } from './characterLoading.js';
     import { createLabNavigation } from './labNavigation.js';
     import { createPose } from './characterPose.js';
     import { durations, smooth } from './labCycles.js';
     import { chairPosition, deltaAngle, gait, planPassing, sitSeconds, turn, walkSpeed } from './labMotion.js';
-    import { weldingStation, vacuumConsole, ROBOT_OBSTACLES } from './labLayout.js';
+    import { weldingStation, vacuumConsole, LAB_OBSTACLES } from './labLayout.js';
 
     // ---- Setup ----
     const $ = (id) => document.getElementById(id);
@@ -132,6 +132,11 @@
     window.addEventListener('resize', updateCamera);
     updateCamera();
     cameraControls = createLabCameraControls({ camera, element: renderer.domElement, Controls: OrbitControls, resetButton: $('camera-reset') });
+    // An opt-in walkthrough for reviewing the entire visit on reload.
+    const restroomPreview = new URLSearchParams(window.location?.search).get('demo') === 'toilet';
+    if (restroomPreview) {
+      cameraControls.focus([8.75,0,7.95], [24,18,12], window.innerWidth < 800 ? 1.25 : 2.35);
+    }
     bubbleProjector = createBubbleProjector(camera, renderer.domElement);
 
     // Lights
@@ -166,7 +171,8 @@
     const DANCE_POS = new THREE.Vector3(-3.5, 0, 4.0);
 
     const WORKOUT_POS = new THREE.Vector3(-5.5, 0, 7.0);
-    const TOILET_POS = new THREE.Vector3(9.25, 0, 8.1);
+    const floorPoint = ({x,z}) => new THREE.Vector3(x,0,z);
+    const TOILET_POS = new THREE.Vector3(restroom.bowl.x, 0, restroom.standingZ);
     let cadUser = null;
 
     const environment = createLabEnvironment(scene);
@@ -178,9 +184,16 @@
     draco.setWorkerLimit(2);
     gltfLoader.setDRACOLoader(draco);
 
-    const humanNavigation = createLabNavigation({ radius: .45 });
-    const robotNavigation = createLabNavigation({ radius: .65, obstacles: ROBOT_OBSTACLES });
-    const navigationFor = char => char.userData.config.type === 'robot' ? robotNavigation : humanNavigation;
+    // Reserve the doorway as well as the cubicle. Passers-by, patrol routes
+    // and random spawn points always stay on the corridor side of the track.
+    const privateRoute = createLabNavigation({ radius: .45 });
+    const publicFloor = [...LAB_OBSTACLES, restroom.enclosure];
+    const humanNavigation = createLabNavigation({ radius: .45, obstacles: publicFloor });
+    const robotNavigation = createLabNavigation({ radius: .65, obstacles: publicFloor });
+    const navigationFor = char => {
+      if (char.userData.config.type === 'robot') return robotNavigation;
+      return ['use','exit'].includes(char.userData.toiletStage) ? privateRoute : humanNavigation;
+    };
     const chars = {};
     
     // アクション定義
@@ -246,9 +259,9 @@
 
     const toilet = createToiletQueue({
       usePosition: TOILET_POS,
-      entryPosition: new THREE.Vector3(8.0, 0, 7.3),
-      exitPosition: new THREE.Vector3(7.2, 0, 7.8),
-      waitPosition: new THREE.Vector3(7.0, 0, 6.7),
+      entryPosition: floorPoint(restroom.entry),
+      exitPosition: floorPoint(restroom.exit),
+      waitPosition: floorPoint(restroom.wait),
       spacing: 1.3,
       onMessage: updateBubble,
       onIdle: (char) => setAction(char, 'idle'),
@@ -426,6 +439,10 @@
         // Let visitors see the equipment in use without waiting for a random
         // assignment. After the opening shift the normal lottery takes over.
         const first = { sq:'VACUUM', zawa:'WELD', guchi:'XRAY', kyon:'COFFEE' };
+        if (restroomPreview && name === 'onishi') {
+          group.position.set(3.55,0,7.46);
+          first.onishi = 'TOILET';
+        }
         pickNextAction(group, first[name]);
         return group;
 
@@ -441,6 +458,7 @@
       const { x, z } = ud.targetPos;
       const face = (tx,tz) => Math.atan2(tx-x,tz-z);
       switch (ud.actionType) {
+        case 'TOILET': return face(restroom.bowl.x,restroom.bowl.z);
         case 'DRAWING': return typingPose[ud.name].yaw;
         case 'WELD': return face(weldingStation.workpiece.x,weldingStation.workpiece.z)-Math.PI/2;
         case 'XRAY': return face(xrayScreen.x,xrayScreen.z);
@@ -564,7 +582,10 @@
         else if (ud.state === 'action') {
           ud.timer += dt;
           const task = ud.actionType;
-          const duration = durations[task] ?? (task === 'SNACK' ? 1.5 : 5);
+          const duration = task === 'TOILET' ? restroom.duration : durations[task] ?? (task === 'SNACK' ? 1.5 : 5);
+          if (task === 'TOILET' && !ud.chatAfterExit && ud.timer >= restroom.useStart && ud.timer-dt < restroom.useStart) {
+            updateBubble(char, 'ふぅ...');
+          }
           const facing = stationYaw(ud);
           if (facing !== undefined) turn(char,facing,dt,12);
           if (task === 'DRAWING') {
@@ -642,8 +663,9 @@
       
       const responder = chars[responderKey];
       if (responder) {
-          toilet.cancel(responder);
-          if (!standUp(responder,true)) {
+          const exiting = toilet.deferChat(responder);
+          if (!exiting) toilet.cancel(responder);
+          if (!exiting && !standUp(responder,true)) {
             responder.position.y = 0;
             responder.userData.state = 'speaking';
             responder.userData.timer = 0;

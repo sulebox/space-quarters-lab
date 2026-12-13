@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createToiletQueue } from '../public/toiletQueue.js';
+import { createToiletQueue, createToiletMotion, restroom, toiletPose } from '../public/toiletQueue.js';
+import { createLabNavigation } from '../public/labNavigation.js';
+import { LAB_OBSTACLES } from '../public/labLayout.js';
+import { walkSpeed } from '../public/labMotion.js';
 
 class Vector {
   constructor(x = 0, y = 0, z = 0) { Object.assign(this, { x, y, z }); }
@@ -99,4 +102,94 @@ test('hundreds of turnovers keep every waiting slot unique', () => {
     assert.equal(new Set(slots()).size, 3);
     assert.equal(people.filter(c => c.userData.toiletStage === 'enter').length, 1);
   }
+});
+
+test('only the occupant can cross the track, with time for the panels to retract', () => {
+  const obstacles = [...LAB_OBSTACLES, restroom.enclosure];
+  const cabin = createLabNavigation();
+  const {entry,exit,wait,bowl,standingZ} = restroom;
+  const destination = {x:bowl.x,z:standingZ};
+  for (const radius of [.45,.65]) {
+    const outside = createLabNavigation({obstacles,radius});
+    assert.ok([entry,exit,wait].every(outside.isWalkable));
+    assert.ok(!outside.isWalkable(destination));
+    assert.ok(!outside.isSegmentClear(entry,destination));
+  }
+  assert.ok(cabin.isWalkable(destination));
+  for (const fps of [10,30,60,120]) {
+    const advance = createToiletMotion();
+    const u = {state:'move',toiletStage:'use',targetPos:destination};
+    const char = {userData:u,position:{...entry}};
+    for (const target of [destination,exit]) {
+      u.targetPos = target;
+      let arrived = false;
+      for (let frame=0;frame<fps*4 && !arrived;frame++) {
+        const {open} = advance(1/fps,[char]);
+        const step = cabin.step(char,walkSpeed/fps);
+        assert.ok(!step.blocked);
+        if (char.position.x >= restroom.enclosure.xMin-.45) assert.equal(open,1);
+        arrived = step.arrived;
+      }
+      assert.ok(arrived);
+      u.toiletStage = 'exit';
+    }
+  }
+});
+
+test('a closed door precedes lifting, the seat stays up through use and lowers before exit', () => {
+  for (const fps of [10,30,60,120]) {
+    const advance = createToiletMotion();
+    const u = {state:'move',toiletStage:'use'};
+    const people = [{userData:{state:'waiting',toiletStage:'queue'}},{userData:u}];
+    for (let i=0;i<fps;i++) advance(1/fps,people);
+    u.state = 'action';
+    let previous = 0, raising = false, using = false, lowering = false;
+    for (let i=0;i<=fps*restroom.duration;i++) {
+      u.timer = i/fps;
+      const pose = toiletPose(u.timer);
+      const {open,angle,occupied} = advance(1/fps,people);
+      assert.ok(occupied);
+      assert.equal(angle,pose.angle);
+      if (angle > 0) assert.equal(open,0);
+      if (angle > previous) { assert.ok(!using); raising = true; }
+      if (pose.using) { assert.equal(angle,restroom.raised); assert.ok(raising); using = true; }
+      if (angle < previous) { assert.ok(using); lowering = true; }
+      previous = angle;
+    }
+    assert.ok(lowering);
+    assert.equal(previous,0);
+    u.toiletStage='exit'; u.state='move';
+    assert.equal(advance(1/fps,people).open,1);
+    people.pop();
+    for (let i=0;i<fps;i++) advance(1/fps,people);
+    assert.deepEqual(advance(1/fps,people),{open:0,occupied:false,angle:0});
+  }
+});
+
+test('the grip follows a rigid arc around the rear hinge in both directions', () => {
+  for (let t=1.05;t<=1.86;t+=.01) {
+    const {grip,reach,angle} = toiletPose(t);
+    const reverse = toiletPose(restroom.duration-t);
+    assert.ok(Math.abs(reverse.angle-angle)<1e-9);
+    assert.equal(reach,1);
+    assert.ok(Math.abs(Math.hypot(grip.y-restroom.hinge.y,grip.z-restroom.hinge.z)-.666)<1e-9);
+    assert.ok(grip.z>6.575,'seat clears the tank');
+  }
+});
+
+test('chat while inside keeps the door reserved through exit and releases exactly once', () => {
+  const {queue,people:[a,b],use} = setup();
+  queue.request(a); queue.request(b);
+  assert.equal(queue.deferChat(b),false);
+  use(a);
+  assert.equal(queue.deferChat(a),true);
+  queue.update();
+  assert.equal(b.userData.toiletStage,'queue');
+  assert.ok(queue.finish(a));
+  assert.equal(queue.deferChat(a),true);
+  assert.equal(b.userData.toiletStage,'queue');
+  assert.equal(queue.arrive(a),'speaking');
+  assert.equal(a.userData.state,'speaking');
+  assert.equal(a.userData.chatAfterExit,undefined);
+  assert.equal(b.userData.toiletStage,'enter');
 });

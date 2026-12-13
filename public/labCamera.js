@@ -75,6 +75,13 @@ export function createLabCameraControls({ camera, element, Controls, resetButton
 
   return {
     update, resize, reset,
+    focus(target, offset, zoom) {
+      controls.target.set(...target);
+      camera.position.set(...offset).add(controls.target);
+      camera.zoom = clamp(zoom,controls.minZoom,controls.maxZoom);
+      camera.updateProjectionMatrix();
+      update();
+    },
     dispose() {
       cancelGesture();
       controls.removeEventListener('change', syncCamera);
