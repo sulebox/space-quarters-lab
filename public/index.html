@@ -105,7 +105,9 @@
     import { createPose } from './characterPose.js';
     import { durations, smooth } from './labCycles.js';
     import { chairPosition, deltaAngle, gait, planPassing, sitSeconds, turn, walkSpeed } from './labMotion.js';
-    import { weldingStation, vacuumConsole, LAB_OBSTACLES } from './labLayout.js';
+    import { weldingStation, vacuumConsole, LAB_OBSTACLES, rocketPad, rocketStand } from './labLayout.js';
+    import { createRocketFlight, rocketDuration, rocketIntent, rocketLine } from './rocketFlight.js';
+    import { createLabRocket } from './labRocket.js';
 
     // ---- Setup ----
     const $ = (id) => document.getElementById(id);
@@ -143,6 +145,9 @@
     // An opt-in walkthrough for reviewing the entire visit on reload.
     const demo = new URLSearchParams(window.location?.search).get('demo');
     const restroomPreview = demo === 'toilet';
+    if (demo === 'rocket') {
+      cameraControls.focus([rocketPad.x + .96, 0, rocketPad.z - 2.4], [4,13,23], window.innerWidth < 800 ? .88 : 1.7);
+    }
     if (demo === 'talk') {
       cameraControls.focus([0,1.4,6.9], [5,13,26], window.innerWidth < 800 ? 1.14 : 1.95);
     }
@@ -188,6 +193,8 @@
     let cadUser = null;
 
     const environment = createLabEnvironment(scene);
+    const flight = createRocketFlight();
+    const rocket = createLabRocket(scene);
 
     // ---- Character Logic ----
     const gltfLoader = new GLTFLoader();
@@ -230,6 +237,7 @@
     
     // アクション定義
     const ACTIONS = {
+      ROCKET: { pos: floorPoint(rocketStand), msg: rocketIntent },
       WELD:  { pos: WELDING_POS, msg: '溶接しよっと' },
       XRAY:  { pos: XRAY_POS, msg: 'X線みよっと' },
       VACUUM:{ pos: VACUUM_POS, msg: '真空チャンバーみよっと' },
@@ -353,6 +361,7 @@
         other.userData.actionType === 'COFFEE' && ['move','talking','action'].includes(other.userData.state));
       const available = conf.tasks.filter(task => !(task === 'DRAWING' && cadUser)
         && !(task === 'COFFEE' && coffeeBusy));
+      if (conf.type === 'human' && flight.available(Object.values(chars))) available.push('ROCKET');
       let candidates = available;
       if (char.userData.lastAction) {
           candidates = candidates.filter(task => task !== char.userData.lastAction);
@@ -376,7 +385,7 @@
           const side = char.position.z < cadChair.z ? -1 : 1;
           char.userData.targetPos = new THREE.Vector3(cadChair.x + .2, 0, cadChair.z + side * .96);
       }
-      else if (['WELD','XRAY','VACUUM','COFFEE'].includes(taskKey)) {
+      else if (['WELD','XRAY','VACUUM','COFFEE','ROCKET'].includes(taskKey)) {
           char.userData.targetPos = action.pos.clone();
       }
       else if (taskKey === 'DANCE') {
@@ -478,6 +487,10 @@
         // Let visitors see the equipment in use without waiting for a random
         // assignment. After the opening shift the normal lottery takes over.
         const first = { sq:'VACUUM', zawa:'WELD', guchi:'XRAY', kyon:'COFFEE' };
+        if (name === 'onishi' && (!demo || demo === 'rocket')) {
+          first.onishi = 'ROCKET';
+          if (demo === 'rocket') group.position.set(window.innerWidth < 800 ? -5.6 : -4.6, 0, 9.24);
+        }
         if (restroomPreview && name === 'onishi') {
           group.position.set(3.55,0,7.46);
           first.onishi = 'TOILET';
@@ -497,6 +510,7 @@
       const { x, z } = ud.targetPos;
       const face = (tx,tz) => Math.atan2(tx-x,tz-z);
       switch (ud.actionType) {
+        case 'ROCKET': return face(rocketPad.x, rocketPad.z);
         case 'TOILET': return face(restroom.bowl.x,restroom.bowl.z);
         case 'DRAWING': return typingPose[ud.name].yaw;
         case 'WELD': return face(weldingStation.workpiece.x,weldingStation.workpiece.z)-Math.PI/2;
@@ -565,7 +579,7 @@
             // 到着時
             if (ud.state === 'move') {
                 
-                const workTasks = ['WELD', 'XRAY', 'VACUUM', 'SNACK', 'COFFEE', 'DRAWING', 'WORKOUT'];
+                const workTasks = ['WELD', 'XRAY', 'VACUUM', 'SNACK', 'COFFEE', 'DRAWING', 'WORKOUT', 'ROCKET'];
                 const isWork = workTasks.includes(ud.actionType);
 
                 if (ud.actionType === 'TOILET' || ud.actionType === 'TOILET_EXIT') {
@@ -630,7 +644,12 @@
         else if (ud.state === 'action') {
           ud.timer += dt;
           const task = ud.actionType;
-          const duration = task === 'TOILET' ? restroom.duration : durations[task] ?? (task === 'SNACK' ? 1.5 : 5);
+          const duration = task === 'ROCKET' ? rocketDuration :
+            task === 'TOILET' ? restroom.duration : durations[task] ?? (task === 'SNACK' ? 1.5 : 5);
+          if (task === 'ROCKET') {
+            const line = rocketLine(ud.timer);
+            if (line !== ud.bubble.textContent) updateBubble(char, line);
+          }
           if (task === 'TOILET' && !ud.chatAfterExit && ud.timer >= restroom.useStart && ud.timer-dt < restroom.useStart) {
             updateBubble(char, 'ふぅ...');
           }
@@ -668,6 +687,7 @@
         else updateBubblePos(char);
       }
       showLine(line);
+      rocket.update(flight.update(dt, charArray));
       environment.update(dt,charArray);
       renderer.render(scene, camera);
     }
