@@ -137,8 +137,3 @@ export function attention(char, visitors) {
   result.twist=clamp(result.twist,-.42,.42);
   return result;
 }
-
-export function nextSpeed(speed, distance, dt) {
-  const target = 1.83 * (.23 + .77*smooth(.01,.82,distance));
-  return speed + clamp(target-speed,-5.2*dt,4.5*dt);
-}
