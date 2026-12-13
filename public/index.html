@@ -106,7 +106,7 @@
     import { durations, smooth } from './labCycles.js';
     import { chairPosition, deltaAngle, gait, planPassing, sitSeconds, turn, walkSpeed } from './labMotion.js';
     import { weldingStation, vacuumConsole, LAB_OBSTACLES, rocketPad, rocketStand } from './labLayout.js';
-    import { createRocketFlight, rocketDuration, rocketIntent, rocketLine } from './rocketFlight.js';
+    import { createRocketFlight, rocketOperatorDuration, rocketIntent, rocketLine } from './rocketFlight.js';
     import { createLabRocket } from './labRocket.js';
 
     // ---- Setup ----
@@ -360,7 +360,8 @@
       const coffeeBusy = Object.values(chars).some(other => other !== char &&
         other.userData.actionType === 'COFFEE' && ['move','talking','action'].includes(other.userData.state));
       const available = conf.tasks.filter(task => !(task === 'DRAWING' && cadUser)
-        && !(task === 'COFFEE' && coffeeBusy));
+        && !(task === 'COFFEE' && coffeeBusy)
+        && !(char.userData.lastAction === 'ROCKET' && task === 'SWIM'));
       if (conf.type === 'human' && flight.available(Object.values(chars))) available.push('ROCKET');
       let candidates = available;
       if (char.userData.lastAction) {
@@ -644,7 +645,7 @@
         else if (ud.state === 'action') {
           ud.timer += dt;
           const task = ud.actionType;
-          const duration = task === 'ROCKET' ? rocketDuration :
+          const duration = task === 'ROCKET' ? rocketOperatorDuration :
             task === 'TOILET' ? restroom.duration : durations[task] ?? (task === 'SNACK' ? 1.5 : 5);
           if (task === 'ROCKET') {
             const line = rocketLine(ud.timer);
