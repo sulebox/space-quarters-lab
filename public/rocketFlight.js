@@ -2,6 +2,8 @@ import { smooth } from './labCycles.js';
 
 // One clock for the operator, the pad lamps and the flight, in simulation seconds.
 export const liftOff = 4.25;
+// The operator leaves after watching the ascent. The pad remains busy through landing.
+export const rocketOperatorDuration = liftOff + 3;
 const flightSeconds = 12.4;
 export const touchdown = liftOff + flightSeconds;
 export const rocketDuration = touchdown + 1.85;
@@ -12,10 +14,7 @@ export function rocketLine(t) {
   if (t < liftOff - 2) return '３';
   if (t < liftOff - 1) return '３、２';
   if (t < liftOff) return '３、２、１';
-  if (t < liftOff + 1.6) return 'いっけー！';
-  if (t < touchdown - 2.6) return '';
-  if (t < touchdown) return '戻ってきた！';
-  return 'おかえり！';
+  return '';
 }
 
 export function rocketPose(time) {
@@ -37,7 +36,7 @@ export function rocketPose(time) {
 
 // Walking to the console reserves the pad. Before lift-off,
 // a direct question cancels the countdown. Once airborne the ship always
-// completes its own flight, even when its operator has left to answer.
+// completes its own flight, independently of the operator's next task.
 export function createRocketFlight() {
   let time = null, cooldown = 0;
   const assigned = u => u.actionType === 'ROCKET' && u.config.type === 'human';
