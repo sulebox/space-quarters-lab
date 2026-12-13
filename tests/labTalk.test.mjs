@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dialogues } from '../public/labDialogues.js';
+import { dialogues, walkingThoughts } from '../public/labDialogues.js';
 import { createLabTalk, nicknames, responderFor } from '../public/labTalk.js';
 
 const actor = (name, x) => ({
@@ -12,6 +12,7 @@ const actor = (name, x) => ({
 });
 const walkers = () => ({ onishi: actor('onishi', 0), guchi: actor('guchi', 2.4) });
 const talk = (options = {}) => createLabTalk({ canSee: () => true, random: () => 0, ...options });
+const formalEnding = /(?:です|でした|ます|ません|ました|ましょう|ください)(?:よね|ね|よ|か|な|が|けど)?(?:[。！？…、 ]|$)/;
 
 test('six human pairs have 20 distinct short exchanges each with both speakers initiating', () => {
   const ids = ['onishi', 'zawa', 'kyon', 'guchi'];
@@ -27,11 +28,43 @@ test('six human pairs have 20 distinct short exchanges each with both speakers i
     for (const { lines } of scenes) {
       assert.ok(lines.length >= 2 && lines.length <= 4);
       assert.ok(lines.every(s => s.trim() && s.length <= 26));
+      for (const line of lines) assert.doesNotMatch(line, formalEnding);
       scripts.add(lines.join('|'));
     }
   }
   assert.equal(keys.size, 6);
   assert.equal(scripts.size, 120);
+});
+
+test('each walker has ten short casual thoughts, drawn independently without repeats', () => {
+  const session = talk();
+  const crew = ['onishi', 'guchi', 'kyon', 'zawa'].map(id => actor(id, 0));
+  const seen = new Set();
+  for (let round = 0; round < 10; round++) {
+    for (const char of crew) {
+      const lines = walkingThoughts[char.userData.name];
+      assert.equal(lines.length, 10);
+      const line = session.walkingLine(char, 3, '移動中');
+      assert.ok(lines.includes(line) && line.trim() && line.length <= 16);
+      assert.doesNotMatch(line, formalEnding);
+      seen.add(line);
+    }
+  }
+  assert.equal(seen.size, 40);
+});
+
+test('short trips and special actions keep their own messages and leave the deck alone', () => {
+  const session = talk(), fallback = 'コーヒー休憩しよっと';
+  const char = actor('guchi', 0);
+  for (const patch of [{name:'sq'}, {state:'talking'}, {state:'speaking'}, {state:'action'},
+    {toiletStage:'enter'}, {actionType:'SWIM'}]) {
+    const other = actor('guchi', 0);
+    Object.assign(other.userData, patch);
+    assert.equal(session.walkingLine(other, 5, fallback), fallback);
+  }
+  assert.equal(session.walkingLine(char, 1.9, fallback), fallback);
+  assert.equal(talk({ random: () => .8 }).walkingLine(char, 5, fallback), fallback);
+  assert.equal(session.walkingLine(char, 2, fallback), walkingThoughts.guchi[0]);
 });
 
 test('a nickname overrides topics, including normalized X-ray and Web questions', () => {
