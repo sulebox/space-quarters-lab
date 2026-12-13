@@ -23,12 +23,11 @@
 
     #pair-talk {
       z-index: 12; white-space: normal; width: max-content; max-width: min(16em, 82vw);
-      box-sizing: border-box; padding: 9px 14px 11px; line-height: 1.55; font-size: 14px;
+      box-sizing: border-box;
       background: #fcfffe; color: #132a37; border: 1px solid #86caba; border-radius: 14px;
       box-shadow: 0 5px 20px #081c3040; text-wrap: pretty;
     }
     #pair-talk::after { left: var(--tail,50%); border-color: #fcfffe transparent transparent; }
-    #pair-name { display: block; color: #126c60; font-size: 12px; margin-bottom: 2px; }
 
     /* チャットUI */
     #chat-interface { position: fixed; bottom: 0; left: 0; width: 100%; height: 35%; pointer-events: none; z-index: 20; }
@@ -68,9 +67,7 @@
     <div id="camera-hint"><span class="desktop-camera-hint">ドラッグで回転 · ホイールでズーム</span><span class="touch-camera-hint">1本指で回転 · 2本指でズーム／移動</span></div>
   </aside>
 
-  <div id="pair-talk" class="bubble" hidden>
-    <strong id="pair-name"></strong><span id="pair-text"></span>
-  </div>
+  <div id="pair-talk" class="bubble" hidden></div>
   <div id="chat-interface">
     <div class="chat-container">
       <div id="chat-log">
@@ -218,10 +215,7 @@
       if (line !== lastLine) {
         lastLine = line;
         speech.hidden = !line;
-        if (line) {
-          $('pair-name').textContent = nicknames[line.speaker.userData.name];
-          $('pair-text').textContent = line.text;
-        }
+        speech.textContent = line?.text ?? '';
       }
       if (!line) return;
       bubbleProjector.update(speech, line.speaker.position, 3.65);
