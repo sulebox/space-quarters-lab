@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createReaperVisit } from './reaperVisit.js';
+import { createCloakUniforms, createFacing, patchCloak } from './reaperCloak.js';
 
 // Load the optional guest independently, after the regular crew.
 export async function loadReaper(scene, door, options) {
@@ -28,18 +29,43 @@ export async function loadReaper(scene, door, options) {
   material.depthWrite=false;
   material.forceSinglePass=true;
   mesh.renderOrder=4;
+  // The silhouette pass must bend exactly like the visible cloak.
+  const cloak=createCloakUniforms();
+  patchCloak(depth,cloak,'depth');
+  patchCloak(material,cloak,'color');
 
   const visit=createReaperVisit({ ...options,
     claimDoor:()=>door.claim('reaper'), releaseDoor:()=>door.release('reaper') });
   const size=2.63/(bounds.max.y-bounds.min.y);
-  const toEye=new THREE.Vector3(), backOffset=new THREE.Vector3();
-  let clock=0, facing=0, host=null, neck;
+  const toEye=new THREE.Vector3(), backOffset=new THREE.Vector3(), right=new THREE.Vector3();
+  const last={x:0,z:0}, velocity={x:0,z:0};
+  let clock=0, facing=0, host=null, neck, seen=false, lean=0, trail=0;
+  const turnRound=createFacing();
   return (dt,chars,camera)=>{
     const s=visit.update(dt,chars);
     door.set('reaper',s.open);
     ghost.visible=s.fade>0;
-    if (!ghost.visible) return;
+    if (!ghost.visible) { seen=false; return; }
     clock+=dt;
+    // Measure the actual drift (any phase), smoothed, in screen terms.
+    if (seen && dt>0) {
+      const k=1-Math.exp(-8*dt);
+      velocity.x+=((s.x-last.x)/dt-velocity.x)*k;
+      velocity.z+=((s.z-last.z)/dt-velocity.z)*k;
+    }
+    seen=true;
+    last.x=s.x; last.z=s.z;
+    const speed=Math.hypot(velocity.x,velocity.z);
+    right.setFromMatrixColumn(camera.matrixWorld,0);
+    const across=velocity.x*right.x+velocity.z*right.z;
+    const leaving=s.phase==='return' || s.phase==='exit';
+    // The ragged hem is authored trailing to the left: mirror the figure when
+    // it drifts leftwards so the strands always stream out behind it.
+    const flip=turnRound(dt,across,leaving);
+    lean+=(-THREE.MathUtils.clamp(across*.075,-.24,.24)*(1-s.cling)-lean)*(1-Math.exp(-4*dt));
+    trail+=(Math.min(speed/3.5,1)*(1-.55*s.cling)-trail)*(1-Math.exp(-3*dt));
+    cloak.cloakTime.value+=dt*(1+.45*Math.min(speed,4));
+    cloak.cloakTrail.value=trail;
     const bob=Math.sin(clock*2.9), sway=Math.sin(clock*1.6);
     camera.getWorldDirection(toEye).negate();
     const yaw=Math.atan2(toEye.x,toEye.z);
@@ -56,12 +82,16 @@ export async function loadReaper(scene, door, options) {
       backOffset.z-=.6*Math.cos(host.rotation.y);
       backOffset.y+=.32-s.y;
     }
-    const leaving=s.phase==='return' || s.phase==='exit';
     facing+=((leaving ? -2.38 : -.23)-facing)*(1-Math.exp(-3*dt));
     ghost.position.set(s.x,s.y,s.z).addScaledVector(backOffset,s.cling);
     ghost.position.y+=bob*(.105-.065*s.cling);
-    ghost.rotation.set(-.16+.04*bob,yaw+facing+.15*sway,-.07*sway-.19*s.cling,'YXZ');
-    ghost.scale.setScalar(size*(1-.08*s.cling));
-    material.opacity=.50*s.fade;
+    ghost.rotation.set(-.16+.04*bob-.08*trail,yaw+facing+.15*sway,-.07*sway-.19*s.cling+lean,'YXZ');
+    const scale=size*(1-.08*s.cling);
+    // A quick turn through a thin sliver rather than a hard mirror.
+    ghost.scale.set(scale*(flip<0 ? -1 : 1)*Math.max(Math.abs(flip),.06),scale,scale);
+    // A faint, uneven shimmer keeps it from reading as a flat cut-out.
+    const shimmer=.93+.07*Math.sin(clock*7.3)*Math.sin(clock*2.1+1);
+    material.opacity=.66*s.fade*shimmer;
   };
 }
+

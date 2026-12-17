@@ -107,3 +107,27 @@ test('chat or a new destination immediately releases the walker and preserves th
     assert.equal(c.userData.bubble.textContent,'次の予定');
   }
 });
+
+test('the reaper turns round quickly and never lingers half-turned', async () => {
+  const { createFacing } = await import('../public/reaperCloak.js');
+  const turn=createFacing();
+  let width=1;
+  // Wavering drift around zero never starts a turn.
+  for (let t=0;t<5;t+=1/60) width=turn(1/60,.5*Math.sin(t*9));
+  assert.equal(width,1);
+  // Short jerks the other way don't either.
+  for (let i=0;i<5;i++) {
+    for (let t=0;t<.3;t+=1/60) width=turn(1/60,-2);
+    for (let t=0;t<.3;t+=1/60) width=turn(1/60,0);
+  }
+  assert.equal(width,1);
+  // A clear drift left turns it round within ~0.7 s, then it stays full width.
+  let thin=0;
+  for (let t=0;t<2;t+=1/60) { width=turn(1/60,-1.5); if (Math.abs(width)<1) thin+=1/60; }
+  assert.equal(width,-1);
+  assert.ok(thin<.3);
+  // Heading back through the hatch always faces as authored.
+  assert.ok(turn(1/60,-3,true)>-1);
+  for (let t=0;t<.3;t+=1/60) width=turn(1/60,-3,true);
+  assert.equal(width,1);
+});

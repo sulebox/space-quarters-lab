@@ -27,7 +27,7 @@ function walker(c) {
 // Never take over its route, task clock, or conversation state.
 export function createReaperVisit({ random=Math.random, preview=false, onThought=()=>{}, stageWalker,
   claimDoor=()=>true, releaseDoor=()=>{} }={}) {
-  const s = { phase:'away', open:0, fade:0, ...aisle, host:null, cling:0 };
+  const s = { phase:'away', open:0, fade:0, ...aisle, vx:0, vz:0, host:null, cling:0 };
   const visited = new Set();
   let elapsed=0, indoors=0, target=null, limit=0, wait=preview ? .6 : 15+random()*12;
   let from, duration, route;
@@ -46,10 +46,28 @@ export function createReaperVisit({ random=Math.random, preview=false, onThought
   }
   function moveTo(p, speed, dt) {
     const d=gap(s,p), f=Math.min(1,speed*dt/Math.max(d,.001));
+    s.vx=(p.x-s.x)*f/Math.max(dt,1e-6);
+    s.vz=(p.z-s.z)*f/Math.max(dt,1e-6);
     s.x+=(p.x-s.x)*f;
     s.z+=(p.z-s.z)*f;
     return d;
   }
+  // Drift with momentum: ease into the glide and slow down before arriving.
+  function glideTo(p, speed, dt, response=2.2, brake=1.6) {
+    const d=gap(s,p), want=Math.min(speed, d*brake)/Math.max(d,.001);
+    const k=1-Math.exp(-response*dt);
+    s.vx+=((p.x-s.x)*want-s.vx)*k;
+    s.vz+=((p.z-s.z)*want-s.vz)*k;
+    s.x+=s.vx*dt;
+    s.z+=s.vz*dt;
+    return gap(s,p);
+  }
+  // A slow, lopsided figure of eight over the middle of the lab, so the
+  // reaper drifts past different people instead of circling one spot.
+  const wanderAt = t => ({
+    x:-3.2+4.6*Math.sin(t*.23)+1.2*Math.sin(t*.61+1),
+    z:2.2+3.1*Math.sin(t*.41+.6),
+  });
   function update(dt, chars) {
     elapsed+=dt;
     if (s.phase==='away') {
@@ -67,6 +85,7 @@ export function createReaperVisit({ random=Math.random, preview=false, onThought
       if (elapsed>=doorwaySeconds) {
         if (entering) {
           wait=0;
+          s.vx=s.vz=0;
           phase('roam');
         } else {
           preview=false;
@@ -95,6 +114,7 @@ export function createReaperVisit({ random=Math.random, preview=false, onThought
     if (s.phase==='roam') {
       wait-=dt;
       if (indoors>40 || (visited.size>=limit && elapsed>2)) {
+        s.vx=s.vz=0;
         from={x:s.x,y:s.y,z:s.z};
         duration=1.1+gap(s,aisle)/4.8;
         phase('return');
@@ -110,9 +130,9 @@ export function createReaperVisit({ random=Math.random, preview=false, onThought
         }
       }
       if (s.phase==='roam') {
-        const angle=indoors*.76;
-        moveTo({x:-5.5+3*Math.sin(angle),z:1.6+2.4*Math.cos(angle)},1.65,dt);
-        s.y+=(3.15-s.y)*(1-Math.exp(-2*dt));
+        glideTo(wanderAt(indoors),1.9,dt,1.4,1.1);
+        // Rise and sink a little while drifting, like something carried by air.
+        s.y+=(3.15+.22*Math.sin(indoors*.9)-s.y)*(1-Math.exp(-2*dt));
       }
     }
     if (s.phase==='approach') {
@@ -121,8 +141,10 @@ export function createReaperVisit({ random=Math.random, preview=false, onThought
         target=null;
         phase('roam');
       } else {
-        const d=moveTo(target.position,5.6,dt);
-        s.y+=(3.5-s.y)*(1-Math.exp(-3*dt));
+        // Swoop: lift away first, then dive onto the walker's shoulders.
+        const d=glideTo(target.position,5.6,dt,3.2,3.4);
+        const lift=smooth(4,2,d)*smooth(.4,1.4,d);
+        s.y+=(3.5+.55*lift-s.y)*(1-Math.exp(-3*dt));
         if (d<.48) {
           visited.add(target);
           s.host=target;
